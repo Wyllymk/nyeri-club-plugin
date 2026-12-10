@@ -1,0 +1,45 @@
+<?php
+namespace NGB\Frontend;
+
+use NGB\Core\Settings;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Manifest {
+	public static function init(): void {
+		add_action( 'template_redirect', array( __CLASS__, 'serve' ), 0 );
+	}
+
+	public static function serve(): void {
+		if ( 'manifest' !== get_query_var( 'ngb_asset' ) ) {
+			return;
+		}
+		$icon = static fn( string $f ) => esc_url_raw( get_theme_file_uri( 'assets/icons/' . $f ) );
+		$data = array(
+			'name'             => 'Nyeri Club App',
+			'short_name'       => 'Nyeri Club',
+			'description'      => 'Tee times, guests and the gate desk at ' . Settings::get( 'display.club_name', 'Nyeri Club' ) . '.',
+			'id'               => '/',
+			'start_url'        => '/?source=pwa',
+			'scope'            => '/',
+			'display'          => 'standalone',
+			'orientation'      => 'any',
+			'background_color' => '#eef5fb',
+			'theme_color'      => '#1d8fe1',
+			'icons'            => array(
+				array( 'src' => $icon( 'icon-192.png' ), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any' ),
+				array( 'src' => $icon( 'icon-512.png' ), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any' ),
+				array( 'src' => $icon( 'icon-maskable-512.png' ), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
+			),
+			'shortcuts'        => array(
+				array( 'name' => 'Book a tee time', 'url' => '/book' ),
+				array( 'name' => 'Gate desk', 'url' => '/desk' ),
+			),
+		);
+		nocache_headers();
+		header( 'Content-Type: application/manifest+json; charset=utf-8' );
+		header( 'Cache-Control: public, max-age=86400' );
+		echo wp_json_encode( $data, JSON_UNESCAPED_SLASHES );
+		exit;
+	}
+}

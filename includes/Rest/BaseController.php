@@ -1,0 +1,78 @@
+<?php
+namespace NGB\Rest;
+
+use NGB\Core\Clock;
+
+defined( 'ABSPATH' ) || exit;
+
+abstract class BaseController {
+	const NS = 'nyeri-golf/v1';
+
+	abstract public function register(): void;
+
+	protected function route( string $path, array $routes ): void {
+		register_rest_route( self::NS, $path, $routes );
+	}
+
+	public static function is_user(): bool {
+		return is_user_logged_in();
+	}
+
+	public static function can_book(): bool {
+		return current_user_can( 'ngb_book' );
+	}
+
+	public static function is_staff(): bool {
+		return current_user_can( 'ngb_book_for_others' );
+	}
+
+	public static function can_members(): bool {
+		return current_user_can( 'ngb_manage_members' );
+	}
+
+	public static function can_settings(): bool {
+		return current_user_can( 'ngb_manage_settings' );
+	}
+
+	public static function can_reserved(): bool {
+		return current_user_can( 'ngb_manage_reserved' );
+	}
+
+	public static function can_logs(): bool {
+		return current_user_can( 'ngb_view_logs' );
+	}
+
+	public static function pub(): bool {
+		return true; // Sign in routes. They throttle themselves.
+	}
+
+	protected function body( \WP_REST_Request $r ): array {
+		$p = $r->get_json_params();
+		return is_array( $p ) ? $p : array();
+	}
+
+	protected function user(): \WP_User {
+		return wp_get_current_user();
+	}
+
+	/** Passes a WP_Error straight through, wraps data otherwise. */
+	protected function out( $result, int $status = 200 ) {
+		return is_wp_error( $result ) ? $result : new \WP_REST_Response( $result, $status );
+	}
+
+	protected function fail( string $code, string $msg, int $status = 400, array $extra = array() ): \WP_Error {
+		return new \WP_Error( $code, $msg, array_merge( array( 'status' => $status ), $extra ) );
+	}
+
+	public static function date_ok( $v ): bool {
+		return Clock::valid_date( $v );
+	}
+
+	protected function page_args(): array {
+		return array(
+			'page'     => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1, 'sanitize_callback' => 'absint' ),
+			'per_page' => array( 'type' => 'integer', 'default' => 20, 'minimum' => 1, 'maximum' => 100, 'sanitize_callback' => 'absint' ),
+			'q'        => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
+		);
+	}
+}

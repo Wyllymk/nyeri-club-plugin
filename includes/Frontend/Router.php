@@ -1,0 +1,165 @@
+<?php
+namespace NGB\Frontend;
+
+use NGB\Core\Clock;
+use NGB\Core\Roles;
+use NGB\Core\Settings;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Virtual pages. No WordPress pages needed. The theme draws them. */
+final class Router {
+	const RULES_VERSION = '2';
+
+	const PAGES = array(
+		'login'             => array( 'tpl' => 'login', 'access' => 'guest' ),
+		'login-verify'      => array( 'tpl' => 'login-verify', 'access' => 'guest' ),
+		'book'              => array( 'tpl' => 'book', 'access' => 'member' ),
+		'staff'             => array( 'tpl' => 'staff-dashboard', 'access' => 'staff' ),
+		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'staff' ),
+		'staff-members'     => array( 'tpl' => 'staff-members', 'access' => 'staff' ),
+		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'staff' ),
+		'staff-staff'       => array( 'tpl' => 'staff-staff', 'access' => 'staff' ),
+		'staff-settings'    => array( 'tpl' => 'staff-settings', 'access' => 'staff' ),
+		'staff-sms-logs'    => array( 'tpl' => 'staff-sms-logs', 'access' => 'staff' ),
+		'staff-audit-logs'  => array( 'tpl' => 'staff-audit-logs', 'access' => 'staff' ),
+		'help'              => array( 'tpl' => 'help', 'access' => 'user' ),
+		'privacy'           => array( 'tpl' => 'privacy', 'access' => 'any' ),
+		'terms'             => array( 'tpl' => 'terms', 'access' => 'any' ),
+		'offline'           => array( 'tpl' => 'offline', 'access' => 'any' ),
+		'legacy'            => array( 'tpl' => 'offline', 'access' => 'any' ),
+	);
+
+	public static function init(): void {
+		add_action( 'init', array( __CLASS__, 'add_rules' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_flush' ), 99 );
+		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'guard' ), 5 );
+		add_filter( 'template_include', array( __CLASS__, 'template' ), 99 );
+		add_filter( 'redirect_canonical', array( __CLASS__, 'no_canonical' ) );
+	}
+
+	public static function add_rules(): void {
+		add_rewrite_rule( '^login/verify/?$', 'index.php?ngb_page=login-verify', 'top' );
+		add_rewrite_rule( '^login/?$', 'index.php?ngb_page=login', 'top' );
+		add_rewrite_rule( '^book/?$', 'index.php?ngb_page=book', 'top' );
+		add_rewrite_rule( '^offline/?$', 'index.php?ngb_page=offline', 'top' );
+		foreach ( array( 'dashboard' => 'staff', 'tee-sheet' => 'staff-tee-sheet', 'members' => 'staff-members', 'reciprocal' => 'staff-reciprocal', 'team' => 'staff-staff', 'settings' => 'staff-settings', 'sms-logs' => 'staff-sms-logs', 'audit-logs' => 'staff-audit-logs', 'help' => 'help', 'privacy' => 'privacy', 'terms' => 'terms' ) as $path => $slug ) {
+			add_rewrite_rule( '^' . $path . '/?$', 'index.php?ngb_page=' . $slug, 'top' );
+		}
+		// Old /staff/... links keep working.
+		add_rewrite_rule( '^staff(?:/(.*))?$', 'index.php?ngb_page=legacy&ngb_path=$matches[1]', 'top' );
+		add_rewrite_rule( '^manifest\.webmanifest$', 'index.php?ngb_asset=manifest', 'top' );
+		add_rewrite_rule( '^sw\.js$', 'index.php?ngb_asset=sw', 'top' );
+	}
+
+	public static function maybe_flush(): void {
+		if ( get_option( 'ngb_rules_ver' ) !== self::RULES_VERSION ) {
+			flush_rewrite_rules( false );
+			update_option( 'ngb_rules_ver', self::RULES_VERSION, true );
+		}
+	}
+
+	public static function query_vars( array $v ): array {
+		$v[] = 'ngb_page';
+		$v[] = 'ngb_asset';
+		$v[] = 'ngb_path';
+		return $v;
+	}
+
+	public static function no_canonical( $url ) {
+		return get_query_var( 'ngb_page' ) || get_query_var( 'ngb_asset' ) ? false : $url;
+	}
+
+	public static function current(): string {
+		return (string) get_query_var( 'ngb_page' );
+	}
+
+	/** Access rules and the front page redirect. */
+	public static function guard(): void {
+		$slug = self::current();
+		if ( '' === $slug ) {
+			if ( is_front_page() || is_home() ) {
+				wp_safe_redirect( is_user_logged_in() ? Roles::home_for( wp_get_current_user() ) : home_url( '/login' ) );
+				exit;
+			}
+			return;
+		}
+		if ( ! isset( self::PAGES[ $slug ] ) ) {
+			return;
+		}
+		if ( 'legacy' === $slug ) {
+			$map = array( '' => 'dashboard', 'staff' => 'team' );
+			$p   = trim( (string) get_query_var( 'ngb_path' ), '/' );
+			wp_safe_redirect( home_url( '/' . ( $map[ $p ] ?? $p ) ), 301 );
+			exit;
+		}
+		$access = self::PAGES[ $slug ]['access'];
+		$user   = wp_get_current_user();
+		if ( 'guest' === $access && is_user_logged_in() ) {
+			wp_safe_redirect( Roles::home_for( $user ) );
+			exit;
+		}
+		if ( in_array( $access, array( 'member', 'staff', 'user' ), true ) ) {
+			if ( ! is_user_logged_in() ) {
+				$next = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
+				wp_safe_redirect( add_query_arg( 'next', rawurlencode( $next ), home_url( '/login' ) ) );
+				exit;
+			}
+			if ( 'staff' === $access && ! Roles::is_staff( $user ) ) {
+				wp_safe_redirect( home_url( '/book' ) );
+				exit;
+			}
+			if ( 'member' === $access && ! $user->has_cap( 'ngb_book' ) ) {
+				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
+			}
+		}
+		if ( is_user_logged_in() && 'any' !== $access && false === get_transient( $k = 'ngb_pv_' . $user->ID . $slug ) ) {
+			set_transient( $k, 1, 300 );
+			\NGB\Audit\Logger::log( 'page.view', 'page', null, 'Opened ' . wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) );
+		}
+		global $wp_query;
+		$wp_query->is_404 = false;
+		status_header( 200 );
+		nocache_headers();
+	}
+
+	public static function template( $template ) {
+		$slug = self::current();
+		if ( '' === $slug || ! isset( self::PAGES[ $slug ] ) ) {
+			return $template;
+		}
+		$file = locate_template( 'templates/' . self::PAGES[ $slug ]['tpl'] . '.php' );
+		if ( ! $file ) {
+			wp_die( 'The Nyeri Club theme is missing. Activate nyeri-club-app.', 'Theme missing', array( 'response' => 500 ) );
+		}
+		return $file;
+	}
+
+	/** Data the browser needs on every page. Printed as JSON, never as inline script. */
+	public static function boot_data(): array {
+		$user = wp_get_current_user();
+		$data = array(
+			'rest'     => esc_url_raw( rest_url( 'nyeri-golf/v1/' ) ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'home'     => home_url( '/' ),
+			'page'     => self::current(),
+			'today'    => Clock::today(),
+			'sw'       => home_url( '/?ngb_asset=sw' ),
+			'settings' => Settings::public_view(),
+			'user'     => null,
+		);
+		if ( $user->exists() ) {
+			$data['user'] = array(
+				'id'    => $user->ID,
+				'name'  => $user->display_name,
+				'first' => $user->first_name ?: $user->display_name,
+				'role'  => Roles::is_staff( $user ) ? 'staff' : 'member',
+				'title' => Roles::label( $user ),
+				'avatar' => \NGB\Core\Branding::avatar_url( $user->ID ),
+				'admin' => current_user_can( 'manage_options' ),
+			);
+		}
+		return $data;
+	}
+}

@@ -1,0 +1,32 @@
+<?php
+namespace NGB\Frontend;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Security headers on every app page. */
+final class Headers {
+	public static function init(): void {
+		add_action( 'send_headers', array( __CLASS__, 'send' ) );
+	}
+
+	public static function send(): void {
+		if ( '' === Router::current() ) {
+			return;
+		}
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'X-Frame-Options: DENY' );
+		header( 'Referrer-Policy: ' . ( 'login-verify' === Router::current() ? 'no-referrer' : 'strict-origin-when-cross-origin' ) );
+		header( 'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()' );
+		header( 'Cross-Origin-Opener-Policy: same-origin' );
+		if ( is_ssl() ) {
+			header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
+		}
+		// The WordPress admin bar (administrator only) needs inline scripts, so it skips the strict policy.
+		$cf = ( 'login' === Router::current() && \NGB\Core\Turnstile::active() ) ? ' https://challenges.cloudflare.com' : '';
+		if ( ! ( is_user_logged_in() && current_user_can( 'manage_options' ) && is_admin_bar_showing() ) ) {
+			header(
+				"Content-Security-Policy: default-src 'self'; script-src 'self'{$cf}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'{$cf}; frame-src 'self'{$cf}; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			);
+		}
+	}
+}
