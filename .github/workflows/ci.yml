@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: PHP version
+        run: php -v
+
+      - name: Lint every PHP file
+        run: |
+          set -e
+          find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Header version matches the constant
+        run: |
+          set -e
+          HEADER=$(grep -m1 '^ \* Version:' nyeri-club.php | sed 's/.*Version: *//' | tr -d '[:space:]')
+          CONST=$(grep -m1 "define( 'NGB_VERSION'" nyeri-club.php | sed "s/.*'\([0-9][0-9.]*\)'.*/\1/")
+          echo "header=$HEADER constant=$CONST"
+          test -n "$HEADER" || { echo "No Version header"; exit 1; }
+          test "$HEADER" = "$CONST" || { echo "Version mismatch"; exit 1; }
+
+      - name: README shows the same version
+        run: |
+          set -e
+          HEADER=$(grep -m1 '^ \* Version:' nyeri-club.php | sed 's/.*Version: *//' | tr -d '[:space:]')
+          grep -Eq "Version:\*\* *$HEADER" README.md || { echo "README version is not $HEADER"; exit 1; }

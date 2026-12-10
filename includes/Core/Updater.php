@@ -1,0 +1,158 @@
+<?php
+namespace NGB\Core;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Updates from GitHub releases.
+ *
+ * The repo is private, so WordPress cannot download the release asset itself.
+ * This site fetches the zip with a token and streams it to the updater. The
+ * token never reaches a browser. The zip is built by GitHub Actions on a tag
+ * and named nyeri-club-plugin.zip.
+ */
+final class Updater {
+	const REPO  = 'Wyllymk/nyeri-club-plugin';
+	const SLUG  = 'nyeri-club-plugin';
+	const ASSET = 'nyeri-club-plugin.zip';
+	const CACHE = 'ngb_release_plugin';
+
+	public static function init(): void {
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check' ) );
+		add_filter( 'plugins_api', array( __CLASS__, 'info' ), 10, 3 );
+		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+	}
+
+	public static function repo(): string {
+		return defined( 'NGB_GITHUB_REPO' ) && NGB_GITHUB_REPO ? (string) NGB_GITHUB_REPO : self::REPO;
+	}
+
+	public static function token(): string {
+		return defined( 'NGB_GITHUB_TOKEN' ) ? (string) NGB_GITHUB_TOKEN : '';
+	}
+
+	/** Headers for every GitHub call. */
+	public static function headers( bool $asset = false ): array {
+		$h = array(
+			'Accept'     => $asset ? 'application/octet-stream' : 'application/vnd.github+json',
+			'User-Agent' => 'nyeri-club-plugin/' . NGB_VERSION,
+		);
+		$t = self::token();
+		if ( '' !== $t ) {
+			$h['Authorization'] = 'Bearer ' . $t;
+		}
+		return $h;
+	}
+
+	/** Latest release, cached for six hours. Null when GitHub cannot be reached. */
+	public static function release( bool $fresh = false ): ?array {
+		if ( ! $fresh ) {
+			$hit = get_transient( self::CACHE );
+			if ( is_array( $hit ) && isset( $hit['version'] ) ) {
+				return $hit;
+			}
+		}
+		$res = wp_remote_get(
+			'https://api.github.com/repos/' . self::repo() . '/releases/latest',
+			array( 'timeout' => 15, 'headers' => self::headers() )
+		);
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			set_transient( self::CACHE, array( 'error' => 1 ), 15 * MINUTE_IN_SECONDS );
+			return null;
+		}
+		$body = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+		if ( ! is_array( $body ) || empty( $body['tag_name'] ) ) {
+			return null;
+		}
+		$out = array(
+			'version' => ltrim( (string) $body['tag_name'], 'vV' ),
+			'notes'   => (string) ( $body['body'] ?? '' ),
+			'url'     => (string) ( $body['html_url'] ?? '' ),
+			'date'    => (string) ( $body['published_at'] ?? '' ),
+			'asset'   => '',
+		);
+		foreach ( (array) ( $body['assets'] ?? array() ) as $asset ) {
+			if ( self::ASSET === ( $asset['name'] ?? '' ) && ! empty( $asset['url'] ) ) {
+				$out['asset'] = (string) $asset['url'];
+				break;
+			}
+		}
+		set_transient( self::CACHE, $out, 6 * HOUR_IN_SECONDS );
+		return $out;
+	}
+
+	/** Signed key for the download link, so only this site can ask for the zip. */
+	public static function key( string $kind, string $version ): string {
+		return wp_hash( 'ngb-upgrade|' . $kind . '|' . $version );
+	}
+
+	public static function package_url( string $version ): string {
+		return add_query_arg(
+			array(
+				'ngb_update' => 'plugin',
+				'v'          => rawurlencode( $version ),
+				'key'        => self::key( 'plugin', $version ),
+			),
+			home_url( '/' )
+		);
+	}
+
+	/** Offers the update when GitHub has a newer tag. */
+	public static function check( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
+			return $transient;
+		}
+		$rel = self::release();
+		if ( ! $rel || empty( $rel['asset'] ) || ! version_compare( NGB_VERSION, $rel['version'], '<' ) ) {
+			return $transient;
+		}
+		$file                          = plugin_basename( NGB_FILE );
+		$transient->response[ $file ] = (object) array(
+			'slug'         => self::SLUG,
+			'plugin'       => $file,
+			'new_version'  => $rel['version'],
+			'url'          => $rel['url'],
+			'package'      => self::package_url( $rel['version'] ),
+			'tested'       => get_bloginfo( 'version' ),
+			'requires_php' => '8.0',
+			'icons'        => array(),
+			'banners'      => array(),
+		);
+		return $transient;
+	}
+
+	/** The "View details" panel. */
+	public static function info( $result, string $action, $args ) {
+		if ( 'plugin_information' !== $action || ! is_object( $args ) || self::SLUG !== ( $args->slug ?? '' ) ) {
+			return $result;
+		}
+		$rel = self::release();
+		if ( ! $rel ) {
+			return $result;
+		}
+		return (object) array(
+			'name'          => 'Nyeri Club App',
+			'slug'          => self::SLUG,
+			'version'       => $rel['version'],
+			'author'        => '<a href="https://app.nyericlub.co.ke">Wilson Mbuthia</a>',
+			'homepage'      => 'https://app.nyericlub.co.ke',
+			'download_link' => self::package_url( $rel['version'] ),
+			'last_updated'  => $rel['date'],
+			'requires'      => '6.4',
+			'requires_php'  => '8.0',
+			'sections'      => array(
+				'description' => 'One app for Nyeri Club: tee times, members, guests, the gate desk, suppliers, accommodation, reports and settings.',
+				'changelog'   => '' !== $rel['notes'] ? wpautop( $rel['notes'] ) : 'See the releases page.',
+			),
+		);
+	}
+
+	/** Shows the version and the releases link on the Plugins screen. */
+	public static function row_meta( array $meta, string $file ): array {
+		if ( plugin_basename( NGB_FILE ) === $file ) {
+			$meta[] = 'Version ' . NGB_VERSION;
+			$meta[] = '<a href="https://github.com/' . self::repo() . '/releases">Releases</a>';
+		}
+		return $meta;
+	}
+}

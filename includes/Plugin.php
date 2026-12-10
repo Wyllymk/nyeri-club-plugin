@@ -4,6 +4,7 @@ namespace NGB;
 use NGB\Audit\Logger;
 use NGB\Audit\RestAudit;
 use NGB\Core\Roles;
+use NGB\Core\Updater;
 use NGB\Database\Schema;
 use NGB\Frontend\AdminBarGuard;
 use NGB\Frontend\Headers;
@@ -11,6 +12,7 @@ use NGB\Frontend\LoginGuard;
 use NGB\Frontend\Manifest;
 use NGB\Frontend\Router;
 use NGB\Frontend\ServiceWorkerRoute;
+use NGB\Frontend\UpdateEndpoint;
 use NGB\Notifications\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
@@ -21,6 +23,8 @@ final class Plugin {
 
 		Router::init();
 		Manifest::init();
+		Updater::init();
+		UpdateEndpoint::init();
 		ServiceWorkerRoute::init();
 		Headers::init();
 		AdminBarGuard::init();
