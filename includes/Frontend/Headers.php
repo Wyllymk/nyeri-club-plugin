@@ -7,6 +7,16 @@ defined( 'ABSPATH' ) || exit;
 final class Headers {
 	public static function init(): void {
 		add_action( 'send_headers', array( __CLASS__, 'send' ) );
+		add_filter( 'rest_post_dispatch', array( __CLASS__, 'rest_no_store' ), 10, 3 );
+	}
+
+	/** Club API answers carry member data, so no proxy or browser may keep a copy. */
+	public static function rest_no_store( $response, $server, $request ) {
+		if ( 0 === strpos( (string) $request->get_route(), '/nyeri-club/v1/' ) ) {
+			$response->header( 'Cache-Control', 'no-store, private' );
+			$response->header( 'Pragma', 'no-cache' );
+		}
+		return $response;
 	}
 
 	public static function send(): void {

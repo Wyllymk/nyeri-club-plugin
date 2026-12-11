@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.5.0
+- **Version:** 2.6.0
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -58,17 +58,32 @@ includes/Rest/              API controllers
 includes/Database/Schema.php  tables and schema version
 includes/Frontend/          Router, Manifest, service worker, headers, update endpoint
 templates/emails/           email layouts
+tools/check-routes.php      route guard check
 ```
 
 ## Checks
 
 ```bash
 find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+php tools/check-routes.php
 ```
 
-CI runs this on every push, plus a check that the header version matches `NCA_VERSION`.
+The route check fails if any club REST route has no permission callback, or if an open route
+appears outside the allow list. Six routes may be open: four sign in routes, the device token route
+and the SMS provider callback. The last two check the password or a shared token inside.
+
+CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.6.0 — 11 December 2026
+
+- Every club API answer now sends `Cache-Control: no-store, private`, so no proxy or browser
+  keeps a copy of member data.
+- New route guard check in `tools/check-routes.php`, run by CI. It fails when a route has no
+  permission callback or an open route appears outside the allow list.
+- Security pass: headers, cookies, token hashing and rate limits checked on the running app.
+- Load check on the sheet route: 58 ms average for 20 requests, under 180 ms with 10 at once.
 
 ### 2.5.0 — 11 December 2026
 

@@ -19,6 +19,9 @@ jobs:
           set -e
           find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 
+      - name: Every REST route names a permission callback
+        run: php tools/check-routes.php
+
       - name: Header version matches the constant
         run: |
           set -e
