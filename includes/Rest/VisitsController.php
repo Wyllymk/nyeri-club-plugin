@@ -40,6 +40,82 @@ final class VisitsController extends BaseController {
 		}
 		$this->route( '/desk/roster', array( 'methods' => 'GET', 'callback' => array( $this, 'roster' ), 'permission_callback' => array( __CLASS__, 'can_desk' ), 'args' => array( 'date' => $date ) ) );
 		$this->route( '/desk/summary', array( 'methods' => 'GET', 'callback' => array( $this, 'summary' ), 'permission_callback' => array( __CLASS__, 'can_desk' ) ) );
+		// A member's own guests and visits.
+		$this->route(
+			'/me/visits',
+			array(
+				array( 'methods' => 'GET', 'callback' => array( $this, 'mine' ), 'permission_callback' => array( __CLASS__, 'can_book' ), 'args' => array_merge( $this->page_args(), array( 'from' => $date, 'to' => $date ) ) ),
+				array( 'methods' => 'POST', 'callback' => array( $this, 'create_mine' ), 'permission_callback' => array( __CLASS__, 'can_book' ) ),
+			)
+		);
+		$this->route( '/me/visits/(?P<id>\d+)', array( 'methods' => 'DELETE', 'callback' => array( $this, 'cancel_mine' ), 'permission_callback' => array( __CLASS__, 'can_book' ) ) );
+		$this->route(
+			'/me/guests',
+			array(
+				array( 'methods' => 'GET', 'callback' => array( $this, 'my_guests' ), 'permission_callback' => array( __CLASS__, 'can_book' ) ),
+				array( 'methods' => 'POST', 'callback' => array( $this, 'add_my_guest' ), 'permission_callback' => array( __CLASS__, 'can_book' ) ),
+			)
+		);
+	}
+
+	/** A member adds a guest of their own. */
+	public function add_my_guest( \WP_REST_Request $r ) {
+		if ( $e = $this->limit( 'guest_write', 20 ) ) {
+			return $e;
+		}
+		$b             = $this->body( $r );
+		$b['status']   = \NCA\Domain\Guests::ACTIVE;
+		$b['notes']    = '';
+		return $this->out( \NCA\Domain\Guests::create( $b, $this->user() ), 201 );
+	}
+
+	/** Visits this member hosts. */
+	public function mine( \WP_REST_Request $r ) {
+		return $this->out(
+			Visits::list(
+				array(
+					'host'     => get_current_user_id(),
+					'from'     => $r['from'],
+					'to'       => $r['to'],
+					'page'     => $r['page'],
+					'per_page' => $r['per_page'] ?: 50,
+				)
+			)
+		);
+	}
+
+	/** A member registers a visit and hosts the guest themselves. */
+	public function create_mine( \WP_REST_Request $r ) {
+		if ( $e = $this->limit( 'visit_write', 20 ) ) {
+			return $e;
+		}
+		$b    = $this->body( $r );
+		$user = $this->user();
+		$gid  = (int) ( $b['guest_id'] ?? 0 );
+		if ( ! $gid || ! \NCA\Domain\Guests::is_owned( $gid, $user->ID ) ) {
+			return $this->fail( 'nca_invalid', 'Pick one of your guests.', 422, array( 'fields' => array( 'guest_id' => 'Pick one of your guests.' ) ) );
+		}
+		$b['guest_id'] = $gid;
+		$b['host_id']  = $user->ID;
+		$b['courtesy'] = '';
+		return $this->out( Visits::register( $b, $user ), 201 );
+	}
+
+	public function cancel_mine( \WP_REST_Request $r ) {
+		$id = (int) $r['id'];
+		if ( ! Visits::owns( $id, $this->user() ) ) {
+			return $this->fail( 'nca_forbidden', 'That visit is not yours.', 403 );
+		}
+		$v = Visits::find( $id );
+		if ( $v && $v['visit_date'] < Db::today() ) {
+			return $this->fail( 'nca_state', 'A past visit cannot be cancelled.', 409 );
+		}
+		return $this->out( Visits::cancel( $id, $this->user() ) );
+	}
+
+	/** Guests this member added or hosted before. */
+	public function my_guests() {
+		return $this->out( array( 'items' => \NCA\Domain\Guests::mine( get_current_user_id() ) ) );
 	}
 
 	public function list( \WP_REST_Request $r ) {

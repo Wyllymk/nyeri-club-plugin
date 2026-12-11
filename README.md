@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.3.0
+- **Version:** 2.5.0
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -69,6 +69,19 @@ find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 CI runs this on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.5.0 — 11 December 2026
+
+- Desk home `/desk` is now the landing page for reception and gate. It shows today's visitors
+  and today's flights in one place.
+- The visitors settings group is editable from the settings screen: visit limits per month and
+  year, guests per host per day, identity checks, auto sign out and the near-limit warning.
+
+### 2.4.0 — 11 December 2026
+
+- Member routes: `GET|POST /me/visits`, `DELETE /me/visits/{id}`, `GET|POST /me/guests`.
+  A member sees only their own visitors, and hosts the visit themselves.
+- Member home `/home` is the landing page for the member role.
 
 ### 2.3.0 — 11 December 2026
 

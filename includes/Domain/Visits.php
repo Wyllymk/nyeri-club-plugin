@@ -65,6 +65,10 @@ final class Visits {
 			$w[] = 'status = %s';
 			$x[] = $a['status'];
 		}
+		if ( ! empty( $a['host'] ) ) {
+			$w[] = 'host_member_id = %d';
+			$x[] = (int) $a['host'];
+		}
 		if ( ! empty( $a['date'] ) && Clock::valid_date( $a['date'] ) ) {
 			$w[] = 'visit_date = %s';
 			$x[] = $a['date'];
@@ -229,6 +233,12 @@ final class Visits {
 		);
 		Logger::log( 'visit.signout', 'visit', $id, 'Guest signed out' );
 		return self::payload( self::find( $id ) );
+	}
+
+	/** True when the visit belongs to a guest this member hosts or added. */
+	public static function owns( int $id, \WP_User $user ): bool {
+		$v = self::find( $id );
+		return $v && (int) $v['host_member_id'] === $user->ID;
 	}
 
 	/** @return array|\\WP_Error */

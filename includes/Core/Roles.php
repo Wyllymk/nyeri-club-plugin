@@ -206,8 +206,8 @@ final class Roles {
 			return home_url( '/dashboard' );
 		}
 		if ( self::is_desk( $user ) ) {
-			return home_url( '/tee-sheet' );
+			return home_url( '/desk' );
 		}
-		return home_url( '/book' );
+		return home_url( '/home' );
 	}
 }

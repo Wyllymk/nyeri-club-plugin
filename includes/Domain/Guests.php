@@ -98,6 +98,31 @@ final class Guests {
 		);
 	}
 
+	/** Guests a member added or has hosted before. */
+	public static function mine( int $user_id ): array {
+		global $wpdb;
+		$t = self::table();
+		$v = Schema::t( 'guest_visits' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT g.* FROM $t g LEFT JOIN $v v ON v.guest_id = g.id AND v.host_member_id = %d WHERE g.created_by = %d OR v.host_member_id = %d ORDER BY g.updated_at DESC LIMIT 100", // phpcs:ignore WordPress.DB
+				$user_id,
+				$user_id,
+				$user_id
+			),
+			ARRAY_A
+		);
+		return array_map( array( __CLASS__, 'payload' ), $rows ?: array() );
+	}
+
+	/** True when the guest belongs to this member. */
+	public static function is_owned( int $guest_id, int $user_id ): bool {
+		global $wpdb;
+		$t = self::table();
+		$v = Schema::t( 'guest_visits' );
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT g.id FROM $t g WHERE g.id = %d AND (g.created_by = %d OR EXISTS (SELECT 1 FROM $v v WHERE v.guest_id = g.id AND v.host_member_id = %d)) LIMIT 1", $guest_id, $user_id, $user_id ) ); // phpcs:ignore WordPress.DB
+	}
+
 	public static function visit_count( int $id ): int {
 		global $wpdb;
 		$t = Schema::t( 'guest_visits' );
