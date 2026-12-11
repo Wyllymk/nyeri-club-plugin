@@ -35,6 +35,53 @@ abstract class BaseController {
 		return current_user_can( 'nca_manage_members' );
 	}
 
+	/* Visitor records. */
+	public static function can_view_visitors(): bool {
+		return current_user_can( 'nca_view_visitors' ) || current_user_can( 'nca_view_sheet' );
+	}
+
+	public static function can_desk(): bool {
+		return current_user_can( 'nca_desk_signin' );
+	}
+
+	public static function can_register_visits(): bool {
+		return current_user_can( 'nca_register_visits' );
+	}
+
+	public static function can_guests(): bool {
+		return current_user_can( 'nca_manage_guests' );
+	}
+
+	public static function can_suppliers(): bool {
+		return current_user_can( 'nca_manage_suppliers' );
+	}
+
+	public static function can_accommodation(): bool {
+		return current_user_can( 'nca_manage_accommodation' );
+	}
+
+	public static function can_reciprocal(): bool {
+		return current_user_can( 'nca_manage_reciprocal' );
+	}
+
+	public static function can_reports(): bool {
+		return current_user_can( 'nca_view_reports' );
+	}
+
+	public static function can_export(): bool {
+		return current_user_can( 'nca_export' );
+	}
+
+	/** Throttle a write route. Returns a WP_Error when the caller is over the limit. */
+	protected function limit( string $key, int $max = 30, int $window = 60 ) {
+		$k = 'nca_' . $key . ':' . get_current_user_id();
+		if ( \NCA\Core\Security::is_blocked( $k, $max ) ) {
+			return $this->fail( 'nca_slow_down', 'Too many actions. Wait a minute and try again.', 429 );
+		}
+		\NCA\Core\Security::hit( $k, $max, $window );
+		return null;
+	}
+
 	public static function can_settings(): bool {
 		return current_user_can( 'nca_manage_settings' );
 	}

@@ -55,6 +55,12 @@ final class Plugin {
 			Rest\BlocksController::class,
 			Rest\LogsController::class,
 			Rest\SmsController::class,
+			Rest\GuestsController::class,
+			Rest\VisitsController::class,
+			Rest\SuppliersController::class,
+			Rest\AccommodationController::class,
+			Rest\ClubsController::class,
+			Rest\VisitorReportsController::class,
 		);
 		foreach ( $controllers as $c ) {
 			( new $c() )->register();

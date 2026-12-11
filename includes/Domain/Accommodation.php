@@ -1,0 +1,270 @@
+<?php
+namespace NCA\Domain;
+
+use NCA\Audit\Logger;
+use NCA\Core\Clock;
+use NCA\Database\Schema;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Guests who stay overnight, and their stays. */
+final class Accommodation {
+	public static function guests(): string {
+		return Schema::t( 'accom_guests' );
+	}
+
+	public static function stays(): string {
+		return Schema::t( 'accom_visits' );
+	}
+
+	public static function guest( int $id ): ?array {
+		global $wpdb;
+		$t   = self::guests();
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return $row ?: null;
+	}
+
+	public static function stay( int $id ): ?array {
+		global $wpdb;
+		$t   = self::stays();
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return $row ?: null;
+	}
+
+	public static function guest_payload( array $g ): array {
+		return array(
+			'id'         => (int) $g['id'],
+			'name'       => trim( $g['first_name'] . ' ' . $g['last_name'] ),
+			'first_name' => (string) $g['first_name'],
+			'last_name'  => (string) $g['last_name'],
+			'email'      => (string) $g['email'],
+			'phone'      => (string) $g['phone'],
+			'id_number'  => (string) $g['id_number'],
+			'vehicle'    => (string) $g['vehicle_reg'],
+			'status'     => (string) $g['status'],
+		);
+	}
+
+	public static function stay_payload( array $s ): array {
+		$g = self::guest( (int) $s['guest_id'] );
+		return array(
+			'id'        => (int) $s['id'],
+			'guest_id'  => (int) $s['guest_id'],
+			'guest'     => $g ? trim( $g['first_name'] . ' ' . $g['last_name'] ) : 'Former guest',
+			'phone'     => $g ? (string) $g['phone'] : '',
+			'vehicle'   => $g ? (string) $g['vehicle_reg'] : '',
+			'check_in'  => (string) $s['check_in_date'],
+			'check_out' => (string) $s['check_out_date'],
+			'room'      => (string) $s['room_number'],
+			'status'    => (string) $s['status'],
+			'notes'     => (string) $s['notes'],
+			'in'        => $s['sign_in_time'] ? str_replace( ' ', 'T', $s['sign_in_time'] ) : null,
+			'out'       => $s['sign_out_time'] ? str_replace( ' ', 'T', $s['sign_out_time'] ) : null,
+			'temp_out'  => $s['temp_out_time'] ? str_replace( ' ', 'T', $s['temp_out_time'] ) : null,
+			'reentry'   => (int) $s['reentry_count'],
+			'inside'    => (bool) $s['sign_in_time'] && ! $s['sign_out_time'] && ! $s['temp_out_time'],
+		);
+	}
+
+	public static function list_guests( array $a ): array {
+		global $wpdb;
+		$t = self::guests();
+		$w = array( '1=1' );
+		$x = array();
+		if ( ! empty( $a['q'] ) ) {
+			$like = Db::like( $a['q'] );
+			$w[]  = "(first_name LIKE %s OR last_name LIKE %s OR phone LIKE %s OR id_number LIKE %s)";
+			array_push( $x, $like, $like, Db::like( Db::phone( $a['q'] ) ), $like );
+		}
+		$page          = Db::page( $t, implode( ' AND ', $w ), $x, 'id DESC', (int) $a['page'], (int) $a['per_page'] );
+		$page['items'] = array_map( array( __CLASS__, 'guest_payload' ), $page['items'] );
+		return $page;
+	}
+
+	/** @return array|\\WP_Error */
+	public static function save_guest( int $id, array $d, \WP_User $actor ) {
+		$e     = array();
+		$first = trim( (string) ( $d['first_name'] ?? '' ) );
+		$last  = trim( (string) ( $d['last_name'] ?? '' ) );
+		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
+		if ( '' === $first ) {
+			$e['first_name'] = 'Enter the first name.';
+		}
+		if ( '' === $last ) {
+			$e['last_name'] = 'Enter the last name.';
+		}
+		if ( '' === $phone || ! Db::phone_ok( $phone ) ) {
+			$e['phone'] = 'Enter a Kenyan mobile number.';
+		}
+		$email = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
+		if ( ! Db::email_ok( $email ) ) {
+			$e['email'] = 'Enter a valid email address.';
+		}
+		if ( $e ) {
+			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
+		}
+		global $wpdb;
+		$dup = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::guests() . ' WHERE phone = %s AND id <> %d', $phone, $id ) ); // phpcs:ignore WordPress.DB
+		if ( $dup ) {
+			return new \WP_Error( 'nca_invalid', 'Another guest already uses this phone number.', array( 'status' => 422, 'fields' => array( 'phone' => 'Another guest already uses this phone number.' ) ) );
+		}
+		$row = array(
+			'first_name'  => mb_substr( $first, 0, 100 ),
+			'last_name'   => mb_substr( $last, 0, 100 ),
+			'email'       => mb_substr( $email, 0, 191 ) ?: null,
+			'phone'       => $phone,
+			'id_number'   => mb_substr( strtoupper( trim( (string) ( $d['id_number'] ?? '' ) ) ), 0, 50 ) ?: null,
+			'vehicle_reg' => mb_substr( strtoupper( trim( (string) ( $d['vehicle'] ?? '' ) ) ), 0, 20 ) ?: null,
+			'status'      => in_array( $d['status'] ?? '', array( 'active', 'suspended', 'banned' ), true ) ? $d['status'] : 'active',
+			'updated_at'  => Db::now(),
+		);
+		if ( $id ) {
+			$before = self::guest( $id );
+			if ( ! $before ) {
+				return new \WP_Error( 'nca_missing', 'Guest not found.', array( 'status' => 404 ) );
+			}
+			$wpdb->update( self::guests(), $row, array( 'id' => $id ) );
+			Logger::log( 'accommodation.guest_updated', 'accom_guest', $id, 'Changed ' . $row['first_name'] . ' ' . $row['last_name'], $before, $row );
+		} else {
+			$row['created_by'] = $actor->ID;
+			$row['created_at'] = Db::now();
+			$wpdb->insert( self::guests(), $row );
+			$id = (int) $wpdb->insert_id;
+			Logger::log( 'accommodation.guest_created', 'accom_guest', $id, 'Added ' . $row['first_name'] . ' ' . $row['last_name'] );
+		}
+		return self::guest_payload( self::guest( $id ) );
+	}
+
+	public static function delete_guest( int $id, \WP_User $actor ) {
+		$row = self::guest( $id );
+		if ( ! $row ) {
+			return new \WP_Error( 'nca_missing', 'Guest not found.', array( 'status' => 404 ) );
+		}
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::stays() . ' WHERE guest_id = %d', $id ) ); // phpcs:ignore WordPress.DB
+		$wpdb->delete( self::guests(), array( 'id' => $id ) );
+		Logger::log( 'accommodation.guest_deleted', 'accom_guest', $id, 'Deleted ' . $row['first_name'] . ' ' . $row['last_name'], $row, null );
+		return array( 'deleted' => true );
+	}
+
+	public static function list_stays( array $a ): array {
+		global $wpdb;
+		$t = self::stays();
+		$w = array( '1=1' );
+		$x = array();
+		if ( ! empty( $a['status'] ) ) {
+			$w[] = 'status = %s';
+			$x[] = $a['status'];
+		}
+		if ( ! empty( $a['q'] ) ) {
+			$like = Db::like( $a['q'] );
+			$ids  = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . self::guests() . " WHERE CONCAT(first_name,' ',last_name) LIKE %s OR phone LIKE %s", $like, Db::like( Db::phone( $a['q'] ) ) ) ); // phpcs:ignore WordPress.DB
+			$w[]  = '(guest_id IN (' . ( $ids ? implode( ',', array_map( 'absint', $ids ) ) : '0' ) . ') OR room_number LIKE %s)';
+			$x[]  = $like;
+		}
+		if ( ! empty( $a['date'] ) && Clock::valid_date( $a['date'] ) ) {
+			$w[] = 'check_in_date <= %s AND (check_out_date IS NULL OR check_out_date >= %s)';
+			array_push( $x, $a['date'], $a['date'] );
+		}
+		$page          = Db::page( $t, implode( ' AND ', $w ), $x, 'check_in_date DESC, id DESC', (int) $a['page'], (int) $a['per_page'] );
+		$page['items'] = array_map( array( __CLASS__, 'stay_payload' ), $page['items'] );
+		return $page;
+	}
+
+	/** @return array|\\WP_Error */
+	public static function save_stay( int $id, array $d, \WP_User $actor ) {
+		$gid   = (int) ( $d['guest_id'] ?? 0 );
+		$guest = $gid ? self::guest( $gid ) : null;
+		if ( ! $guest ) {
+			return new \WP_Error( 'nca_invalid', 'Pick the guest.', array( 'status' => 422, 'fields' => array( 'guest_id' => 'Pick the guest.' ) ) );
+		}
+		$in = (string) ( $d['check_in'] ?? Db::today() );
+		if ( ! Clock::valid_date( $in ) ) {
+			return new \WP_Error( 'nca_invalid', 'Pick the check in date.', array( 'status' => 422, 'fields' => array( 'check_in' => 'Pick the check in date.' ) ) );
+		}
+		$out = (string) ( $d['check_out'] ?? '' );
+		if ( '' !== $out && ( ! Clock::valid_date( $out ) || $out < $in ) ) {
+			return new \WP_Error( 'nca_invalid', 'The check out date must be on or after the check in date.', array( 'status' => 422, 'fields' => array( 'check_out' => 'Pick a later date.' ) ) );
+		}
+		global $wpdb;
+		$room = mb_substr( sanitize_text_field( (string) ( $d['room'] ?? '' ) ), 0, 20 ) ?: null;
+		if ( $room ) {
+			$t        = self::stays();
+			$conflict = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $t WHERE room_number = %s AND id <> %d AND status NOT IN ('cancelled','completed') AND check_in_date <= %s AND (check_out_date IS NULL OR check_out_date >= %s)", $room, $id, $out ?: $in, $in ) ); // phpcs:ignore WordPress.DB
+			if ( $conflict ) {
+				return new \WP_Error( 'nca_room_taken', 'Room ' . $room . ' is taken for those dates.', array( 'status' => 409, 'fields' => array( 'room' => 'This room is taken for those dates.' ) ) );
+			}
+		}
+		$row = array(
+			'guest_id'      => $gid,
+			'check_in_date' => $in,
+			'check_out_date'=> $out ?: null,
+			'room_number'   => $room,
+			'status'        => in_array( $d['status'] ?? '', array( 'approved', 'unapproved', 'cancelled', 'completed' ), true ) ? $d['status'] : 'approved',
+			'notes'         => mb_substr( sanitize_textarea_field( (string) ( $d['notes'] ?? '' ) ), 0, 2000 ) ?: null,
+			'updated_at'    => Db::now(),
+		);
+		if ( $id ) {
+			$before = self::stay( $id );
+			if ( ! $before ) {
+				return new \WP_Error( 'nca_missing', 'Stay not found.', array( 'status' => 404 ) );
+			}
+			$wpdb->update( self::stays(), $row, array( 'id' => $id ) );
+			Logger::log( 'accommodation.stay_updated', 'accom_stay', $id, 'Changed the stay for ' . $guest['first_name'] . ' ' . $guest['last_name'], $before, $row );
+		} else {
+			$row['created_at'] = Db::now();
+			$wpdb->insert( self::stays(), $row );
+			$id = (int) $wpdb->insert_id;
+			Logger::log( 'accommodation.stay_created', 'accom_stay', $id, 'Booked ' . $guest['first_name'] . ' ' . $guest['last_name'] . ' from ' . $in );
+		}
+		return self::stay_payload( self::stay( $id ) );
+	}
+
+	/**
+	 * Check a guest in, out, or out for a short while.
+	 * $action: in, out, away (temporary out) or back (return).
+	 */
+	public static function punch( int $id, string $action, \WP_User $actor ) {
+		$s = self::stay( $id );
+		if ( ! $s ) {
+			return new \WP_Error( 'nca_missing', 'Stay not found.', array( 'status' => 404 ) );
+		}
+		global $wpdb;
+		$t = self::stays();
+		switch ( $action ) {
+			case 'in':
+				if ( $s['sign_in_time'] && ! $s['sign_out_time'] ) {
+					return new \WP_Error( 'nca_signed', 'This guest is already checked in.', array( 'status' => 409 ) );
+				}
+				$data = array( 'sign_in_time' => Db::now(), 'sign_out_time' => null, 'temp_out_time' => null, 'signed_in_by' => $actor->ID, 'updated_at' => Db::now() );
+				$log  = 'accommodation.checkin';
+				break;
+			case 'away':
+				if ( ! $s['sign_in_time'] || $s['sign_out_time'] || $s['temp_out_time'] ) {
+					return new \WP_Error( 'nca_state', 'This guest must be inside to go out for a while.', array( 'status' => 409 ) );
+				}
+				$data = array( 'temp_out_time' => Db::now(), 'updated_at' => Db::now() );
+				$log  = 'accommodation.away';
+				break;
+			case 'back':
+				if ( ! $s['temp_out_time'] ) {
+					return new \WP_Error( 'nca_state', 'This guest is not out for a while.', array( 'status' => 409 ) );
+				}
+				$data = array( 'temp_out_time' => null, 'reentry_count' => (int) $s['reentry_count'] + 1, 'updated_at' => Db::now() );
+				$log  = 'accommodation.back';
+				break;
+			case 'out':
+				if ( ! $s['sign_in_time'] ) {
+					return new \WP_Error( 'nca_state', 'This guest is not checked in.', array( 'status' => 409 ) );
+				}
+				$data = array( 'sign_out_time' => Db::now(), 'temp_out_time' => null, 'status' => 'completed', 'signed_out_by' => $actor->ID, 'updated_at' => Db::now() );
+				$log  = 'accommodation.checkout';
+				break;
+			default:
+				return new \WP_Error( 'nca_invalid', 'Unknown action.', array( 'status' => 422 ) );
+		}
+		$wpdb->update( $t, $data, array( 'id' => $id ) );
+		Logger::log( $log, 'accom_stay', $id, 'Accommodation guest ' . $action );
+		return self::stay_payload( self::stay( $id ) );
+	}
+}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nyeri Club App
  * Description: One app for Nyeri Club: tee times, members, guests, the gate desk, suppliers, accommodation, reports and settings.
- * Version: 2.2.0
+ * Version: 2.3.0
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: Wilson
@@ -11,8 +11,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NCA_VERSION', '2.2.0' );
-define( 'NCA_DB_VERSION', '1.3.0' );
+define( 'NCA_VERSION', '2.3.0' );
+define( 'NCA_DB_VERSION', '1.4.0' );
 define( 'NCA_FILE', __FILE__ );
 define( 'NCA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NCA_URL', plugin_dir_url( __FILE__ ) );

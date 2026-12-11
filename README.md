@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.2.0
+- **Version:** 2.3.0
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -69,6 +69,30 @@ find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 CI runs this on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.3.0 — 11 December 2026
+
+- Visitor module: guests, visits, the gate desk, suppliers, accommodation, reciprocating clubs and visitor reports.
+- Nine new tables, all `wp_nca_*`: `guests`, `guest_visits`, `suppliers`, `supplier_visits`,
+  `recip_clubs`, `recip_members`, `recip_visits`, `accom_guests`, `accom_visits`. Database version 1.4.0.
+- Guest routes: `GET|POST /guests`, `GET /guests/search`, `GET|PATCH|DELETE /guests/{id}`, `GET /hosts`.
+- Visit routes: `GET|POST /visits`, `GET|PATCH|DELETE /visits/{id}`, `POST /visits/{id}/signin`,
+  `/signout`, `/cancel`, `/approve`, `GET /desk/roster`, `GET /desk/summary`.
+- Supplier routes: `GET|POST /suppliers`, `GET|PATCH|DELETE /suppliers/{id}`, `POST /suppliers/{id}/visits`,
+  `GET|POST /supplier-visits`, `POST /supplier-visits/{id}/signin`, `/signout`.
+- Club routes: `GET|POST /clubs`, `PATCH|DELETE /clubs/{id}`, `GET|POST /club-members`,
+  `PATCH|DELETE /club-members/{id}`, `GET|POST /club-visits`, `POST /club-visits/{id}/signin`, `/signout`.
+- Accommodation routes: `GET|POST /accommodation/guests`, `PATCH|DELETE /accommodation/guests/{id}`,
+  `GET|POST /accommodation/stays`, `PATCH /accommodation/stays/{id}`, `POST /accommodation/stays/{id}/punch`
+  with `in`, `out`, `away`, `back`.
+- Report routes: `GET /reports/visitors`, `GET /reports/visitors/export` (CSV: guests, suppliers,
+  reciprocal, accommodation).
+- Visitor settings: visit limits per month and year, guests per host per day, ID requirement,
+  auto sign-out hour, last-visit warning.
+- New capabilities: `nca_view_visitors`, `nca_desk_signin`, `nca_register_visits`,
+  `nca_manage_guests`, `nca_manage_suppliers`, `nca_manage_accommodation`, `nca_manage_reciprocal`,
+  `nca_view_reports`, `nca_export`.
+- Rate limits on guest and visit writes, desk punches and exports.
 
 ### 2.2.0 — 11 December 2026
 

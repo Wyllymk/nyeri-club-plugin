@@ -194,6 +194,175 @@ final class Schema {
   KEY user (user_id,expires_at)
 ) $c;";
 
+		$sql[] = "CREATE TABLE " . self::t( 'guests' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  first_name varchar(100) NOT NULL,
+  last_name varchar(100) NOT NULL,
+  email varchar(191) DEFAULT NULL,
+  phone varchar(20) NOT NULL,
+  id_number varchar(50) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'active',
+  notes text DEFAULT NULL,
+  aliases text DEFAULT NULL,
+  created_by bigint(20) unsigned DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY phone (phone),
+  UNIQUE KEY id_number (id_number),
+  KEY status (status),
+  KEY name (last_name,first_name)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'guest_visits' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  guest_id bigint(20) unsigned NOT NULL,
+  host_member_id bigint(20) unsigned DEFAULT NULL,
+  courtesy varchar(191) DEFAULT NULL,
+  visit_date date NOT NULL,
+  status varchar(12) NOT NULL DEFAULT 'approved',
+  sign_in_time datetime DEFAULT NULL,
+  sign_out_time datetime DEFAULT NULL,
+  signed_in_by bigint(20) unsigned DEFAULT NULL,
+  signed_out_by bigint(20) unsigned DEFAULT NULL,
+  notes text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY date_status (visit_date,status),
+  KEY guest_date (guest_id,visit_date),
+  KEY host_date (host_member_id,visit_date)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'suppliers' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  company_name varchar(191) NOT NULL,
+  contact_first_name varchar(100) NOT NULL,
+  contact_last_name varchar(100) NOT NULL,
+  email varchar(191) DEFAULT NULL,
+  phone varchar(20) NOT NULL,
+  id_number varchar(50) DEFAULT NULL,
+  vehicle_reg varchar(20) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'active',
+  notes text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY phone (phone),
+  KEY company (company_name),
+  KEY status (status)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'supplier_visits' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  supplier_id bigint(20) unsigned NOT NULL,
+  visit_date date NOT NULL,
+  purpose varchar(255) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'approved',
+  sign_in_time datetime DEFAULT NULL,
+  sign_out_time datetime DEFAULT NULL,
+  signed_in_by bigint(20) unsigned DEFAULT NULL,
+  signed_out_by bigint(20) unsigned DEFAULT NULL,
+  notes text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY supplier_date (supplier_id,visit_date),
+  KEY date_status (visit_date,status)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'recip_clubs' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  club_name varchar(191) NOT NULL,
+  club_email varchar(191) DEFAULT NULL,
+  club_phone varchar(20) DEFAULT NULL,
+  club_website varchar(255) DEFAULT NULL,
+  club_address text DEFAULT NULL,
+  country varchar(100) DEFAULT NULL,
+  is_reciprocating tinyint(1) NOT NULL DEFAULT 1,
+  status varchar(12) NOT NULL DEFAULT 'active',
+  notes text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY club_name (club_name),
+  KEY status (status)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'recip_members' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  club_id bigint(20) unsigned NOT NULL,
+  first_name varchar(100) NOT NULL,
+  last_name varchar(100) NOT NULL,
+  email varchar(191) DEFAULT NULL,
+  phone varchar(20) DEFAULT NULL,
+  id_number varchar(50) DEFAULT NULL,
+  member_number varchar(50) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'active',
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY club (club_id),
+  KEY club_member (club_id,member_number),
+  KEY status (status)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'recip_visits' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  member_id bigint(20) unsigned NOT NULL,
+  visit_date date NOT NULL,
+  visit_reason varchar(50) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'approved',
+  notes text DEFAULT NULL,
+  sign_in_time datetime DEFAULT NULL,
+  sign_out_time datetime DEFAULT NULL,
+  signed_in_by bigint(20) unsigned DEFAULT NULL,
+  signed_out_by bigint(20) unsigned DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY member_date (member_id,visit_date),
+  KEY date_status (visit_date,status)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'accom_guests' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  first_name varchar(100) NOT NULL,
+  last_name varchar(100) NOT NULL,
+  email varchar(191) DEFAULT NULL,
+  phone varchar(20) NOT NULL,
+  id_number varchar(50) DEFAULT NULL,
+  vehicle_reg varchar(20) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'active',
+  created_by bigint(20) unsigned DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY phone (phone),
+  KEY status (status)
+) $c;";
+
+		$sql[] = "CREATE TABLE " . self::t( 'accom_visits' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  guest_id bigint(20) unsigned NOT NULL,
+  check_in_date date NOT NULL,
+  check_out_date date DEFAULT NULL,
+  room_number varchar(20) DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT 'approved',
+  notes text DEFAULT NULL,
+  sign_in_time datetime DEFAULT NULL,
+  sign_out_time datetime DEFAULT NULL,
+  temp_out_time datetime DEFAULT NULL,
+  reentry_count int(10) unsigned NOT NULL DEFAULT 0,
+  signed_in_by bigint(20) unsigned DEFAULT NULL,
+  signed_out_by bigint(20) unsigned DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY guest_checkin (guest_id,check_in_date),
+  KEY date_status (check_in_date,status)
+) $c;";
+
 		$sql[] = "CREATE TABLE " . self::t( 'app_tokens' ) . " (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL,

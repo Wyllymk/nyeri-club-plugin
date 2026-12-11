@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Virtual pages. No WordPress pages needed. The theme draws them. */
 final class Router {
-	const RULES_VERSION = '2';
+	const RULES_VERSION = '3';
 
 	const PAGES = array(
 		'login'             => array( 'tpl' => 'login', 'access' => 'guest' ),
@@ -23,6 +23,12 @@ final class Router {
 		'staff-settings'    => array( 'tpl' => 'staff-settings', 'access' => 'staff' ),
 		'staff-sms-logs'    => array( 'tpl' => 'staff-sms-logs', 'access' => 'staff' ),
 		'staff-audit-logs'  => array( 'tpl' => 'staff-audit-logs', 'access' => 'staff' ),
+		'staff-visitors'    => array( 'tpl' => 'staff-visitors', 'access' => 'desk' ),
+		'staff-guests'      => array( 'tpl' => 'staff-guests', 'access' => 'visitor' ),
+		'staff-suppliers'   => array( 'tpl' => 'staff-suppliers', 'access' => 'visitor' ),
+		'staff-accommodation' => array( 'tpl' => 'staff-accommodation', 'access' => 'visitor' ),
+		'staff-clubs'       => array( 'tpl' => 'staff-clubs', 'access' => 'visitor' ),
+		'staff-reports'     => array( 'tpl' => 'staff-reports', 'access' => 'reports' ),
 		'help'              => array( 'tpl' => 'help', 'access' => 'user' ),
 		'privacy'           => array( 'tpl' => 'privacy', 'access' => 'any' ),
 		'terms'             => array( 'tpl' => 'terms', 'access' => 'any' ),
@@ -44,7 +50,7 @@ final class Router {
 		add_rewrite_rule( '^login/?$', 'index.php?nca_page=login', 'top' );
 		add_rewrite_rule( '^book/?$', 'index.php?nca_page=book', 'top' );
 		add_rewrite_rule( '^offline/?$', 'index.php?nca_page=offline', 'top' );
-		foreach ( array( 'dashboard' => 'staff', 'tee-sheet' => 'staff-tee-sheet', 'members' => 'staff-members', 'reciprocal' => 'staff-reciprocal', 'team' => 'staff-staff', 'settings' => 'staff-settings', 'sms-logs' => 'staff-sms-logs', 'audit-logs' => 'staff-audit-logs', 'help' => 'help', 'privacy' => 'privacy', 'terms' => 'terms' ) as $path => $slug ) {
+		foreach ( array( 'dashboard' => 'staff', 'tee-sheet' => 'staff-tee-sheet', 'members' => 'staff-members', 'reciprocal' => 'staff-reciprocal', 'team' => 'staff-staff', 'settings' => 'staff-settings', 'sms-logs' => 'staff-sms-logs', 'audit-logs' => 'staff-audit-logs', 'visitors' => 'staff-visitors', 'guests' => 'staff-guests', 'suppliers' => 'staff-suppliers', 'accommodation' => 'staff-accommodation', 'clubs' => 'staff-clubs', 'reports' => 'staff-reports', 'help' => 'help', 'privacy' => 'privacy', 'terms' => 'terms' ) as $path => $slug ) {
 			add_rewrite_rule( '^' . $path . '/?$', 'index.php?nca_page=' . $slug, 'top' );
 		}
 		// Old /staff/... links keep working.
@@ -100,7 +106,7 @@ final class Router {
 			wp_safe_redirect( Roles::home_for( $user ) );
 			exit;
 		}
-		if ( in_array( $access, array( 'member', 'staff', 'sheet', 'user' ), true ) ) {
+		if ( in_array( $access, array( 'member', 'staff', 'sheet', 'user', 'desk', 'visitor', 'reports' ), true ) ) {
 			if ( ! is_user_logged_in() ) {
 				$next = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
 				wp_safe_redirect( add_query_arg( 'next', rawurlencode( $next ), home_url( '/login' ) ) );
@@ -114,6 +120,15 @@ final class Router {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 			if ( 'member' === $access && ! $user->has_cap( 'nca_book' ) ) {
+				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
+			}
+			if ( 'desk' === $access && ! $user->has_cap( 'nca_desk_signin' ) && ! $user->has_cap( 'nca_view_visitors' ) && ! $user->has_cap( 'nca_view_sheet' ) ) {
+				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
+			}
+			if ( 'visitor' === $access && ! $user->has_cap( 'nca_view_visitors' ) && ! $user->has_cap( 'nca_view_sheet' ) ) {
+				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
+			}
+			if ( 'reports' === $access && ! $user->has_cap( 'nca_view_reports' ) ) {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 		}

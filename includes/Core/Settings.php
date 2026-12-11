@@ -68,6 +68,14 @@ final class Settings {
 				'lockout_minutes'        => array( 'type' => 'int', 'min' => 1, 'max' => 240 ),
 				'magic_minutes'          => array( 'type' => 'int', 'min' => 5, 'max' => 60 ),
 			),
+			'visitors'      => array(
+				'max_visits_month'    => array( 'type' => 'int', 'min' => 1, 'max' => 60 ),
+				'max_visits_year'     => array( 'type' => 'int', 'min' => 1, 'max' => 365 ),
+				'max_host_guests_day' => array( 'type' => 'int', 'min' => 1, 'max' => 40 ),
+				'require_id'          => array( 'type' => 'bool' ),
+				'auto_signout_hour'   => array( 'type' => 'int', 'min' => 0, 'max' => 23 ),
+				'warn_last_visit'     => array( 'type' => 'bool' ),
+			),
 			'retention'     => array(
 				'audit_days' => array( 'type' => 'int', 'min' => 0, 'max' => 3650 ),
 				'sms_days'   => array( 'type' => 'int', 'min' => 0, 'max' => 3650 ),
@@ -118,6 +126,7 @@ final class Settings {
 				'lockout_minutes'        => 15,
 				'magic_minutes'          => 15,
 			),
+			'visitors'      => array( 'max_visits_month' => 4, 'max_visits_year' => 24, 'max_host_guests_day' => 4, 'require_id' => false, 'auto_signout_hour' => 0, 'warn_last_visit' => true ),
 			'retention'     => array( 'audit_days' => 0, 'sms_days' => 0 ),
 			'display'       => array( 'club_name' => 'Nyeri Club', 'support_phone' => '', 'logo_id' => 0 ),
 		);
@@ -241,6 +250,12 @@ final class Settings {
 			'password'      => (bool) $a['security']['password_login_enabled'],
 			'sms_enabled'   => (bool) $a['notifications']['sms_enabled'] && \NCA\Notifications\Channels\SmsChannel::gateway()->configured(),
 			'email_enabled' => (bool) $a['notifications']['email_enabled'],
+			'visitors'      => array(
+				'max_month'  => (int) $a['visitors']['max_visits_month'],
+				'max_year'   => (int) $a['visitors']['max_visits_year'],
+				'max_host'   => (int) $a['visitors']['max_host_guests_day'],
+				'require_id' => (bool) $a['visitors']['require_id'],
+			),
 		);
 	}
 }
