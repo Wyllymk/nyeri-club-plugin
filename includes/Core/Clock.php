@@ -1,5 +1,5 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 

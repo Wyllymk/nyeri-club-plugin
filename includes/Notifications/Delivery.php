@@ -1,8 +1,8 @@
 <?php
-namespace NGB\Notifications;
+namespace NCA\Notifications;
 
-use NGB\Database\Schema;
-use NGB\Notifications\Channels\SmsChannel;
+use NCA\Database\Schema;
+use NCA\Notifications\Channels\SmsChannel;
 
 defined( 'ABSPATH' ) || exit;
 

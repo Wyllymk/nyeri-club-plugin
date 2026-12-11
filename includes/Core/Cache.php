@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
 /** Thin wrapper over the WordPress object cache API. Uses Redis or Memcached when a persistent drop-in exists. */
 final class Cache {
-	const GROUP = 'ngb';
+	const GROUP = 'nca';
 
 	public static function get( string $key, &$found = null ) {
 		return wp_cache_get( $key, self::GROUP, false, $found );

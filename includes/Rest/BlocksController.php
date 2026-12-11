@@ -1,10 +1,10 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Core\Cache;
-use NGB\Core\Clock;
-use NGB\Database\Schema;
+use NCA\Audit\Logger;
+use NCA\Core\Cache;
+use NCA\Core\Clock;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -52,7 +52,7 @@ final class BlocksController extends BaseController {
 			$e['reason'] = 'Give a reason, like Course maintenance.';
 		}
 		if ( $e ) {
-			return $this->fail( 'ngb_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
+			return $this->fail( 'nca_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
 		}
 		$row = array(
 			'block_date' => $b['date'],
@@ -78,7 +78,7 @@ final class BlocksController extends BaseController {
 		$t   = Schema::t( 'blocks' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id=%d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( ! $row ) {
-			return $this->fail( 'ngb_missing', 'Block not found.', 404 );
+			return $this->fail( 'nca_missing', 'Block not found.', 404 );
 		}
 		$wpdb->delete( $t, array( 'id' => $id ) );
 		Cache::bump( 'blocks' );

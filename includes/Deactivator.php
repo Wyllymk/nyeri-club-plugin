@@ -1,7 +1,7 @@
 <?php
-namespace NGB;
+namespace NCA;
 
-use NGB\Notifications\Scheduler;
+use NCA\Notifications\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
 

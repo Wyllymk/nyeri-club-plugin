@@ -1,8 +1,8 @@
 <?php
-namespace NGB\Frontend;
+namespace NCA\Frontend;
 
-use NGB\Core\Security;
-use NGB\Core\Updater;
+use NCA\Core\Security;
+use NCA\Core\Updater;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,10 +19,10 @@ final class UpdateEndpoint {
 	}
 
 	public static function serve(): void {
-		if ( ! isset( $_GET['ngb_update'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! isset( $_GET['nca_update'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return;
 		}
-		$kind = sanitize_key( wp_unslash( $_GET['ngb_update'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$kind = sanitize_key( wp_unslash( $_GET['nca_update'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		if ( 'plugin' !== $kind ) {
 			return;
 		}

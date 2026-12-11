@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Core\Cache;
-use NGB\Core\Clock;
-use NGB\Database\Schema;
-use NGB\Domain\People;
+use NCA\Audit\Logger;
+use NCA\Core\Cache;
+use NCA\Core\Clock;
+use NCA\Database\Schema;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -118,7 +118,7 @@ final class ReservedController extends BaseController {
 			}
 		}
 		if ( $e ) {
-			return $this->fail( 'ngb_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
+			return $this->fail( 'nca_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
 		}
 		$wpdb->insert( Schema::t( 'reserved_slots' ), $row );
 		$id = (int) $wpdb->insert_id;
@@ -137,7 +137,7 @@ final class ReservedController extends BaseController {
 		$t   = Schema::t( 'reserved_slots' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id=%d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( ! $row ) {
-			return $this->fail( 'ngb_missing', 'Reservation not found.', 404 );
+			return $this->fail( 'nca_missing', 'Reservation not found.', 404 );
 		}
 		$wpdb->delete( $t, array( 'id' => $id ) );
 		$wpdb->delete( Schema::t( 'reserved_allowed' ), array( 'reserved_id' => $id ) );

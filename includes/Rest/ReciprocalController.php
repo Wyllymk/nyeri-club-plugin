@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Core\Clock;
-use NGB\Core\Security;
-use NGB\Database\Schema;
-use NGB\Domain\People;
+use NCA\Audit\Logger;
+use NCA\Core\Clock;
+use NCA\Core\Security;
+use NCA\Database\Schema;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -58,7 +58,7 @@ final class ReciprocalController extends BaseController {
 
 	public function get( \WP_REST_Request $r ) {
 		$p = People::reciprocal( (int) $r['id'] );
-		return $p ? $this->out( $p ) : $this->fail( 'ngb_missing', 'Reciprocal member not found.', 404 );
+		return $p ? $this->out( $p ) : $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
 	}
 
 	private function clean( array $in ) {
@@ -114,7 +114,7 @@ final class ReciprocalController extends BaseController {
 		global $wpdb;
 		list( $d, $e ) = $this->clean( $this->body( $r ) );
 		if ( $e ) {
-			return $this->fail( 'ngb_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
+			return $this->fail( 'nca_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
 		}
 		$d['created_by'] = get_current_user_id();
 		$d['created_at'] = current_time( 'mysql' );
@@ -129,11 +129,11 @@ final class ReciprocalController extends BaseController {
 		$id     = (int) $r['id'];
 		$before = People::reciprocal( $id );
 		if ( ! $before ) {
-			return $this->fail( 'ngb_missing', 'Reciprocal member not found.', 404 );
+			return $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
 		}
 		list( $d, $e ) = $this->clean( array_merge( $before, $this->body( $r ) ) );
 		if ( $e ) {
-			return $this->fail( 'ngb_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
+			return $this->fail( 'nca_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
 		}
 		$wpdb->update( Schema::t( 'reciprocal_members' ), $d, array( 'id' => $id ) );
 		$after = People::reciprocal( $id );
@@ -146,9 +146,9 @@ final class ReciprocalController extends BaseController {
 		$id  = (int) $r['id'];
 		$rec = People::reciprocal( $id );
 		if ( ! $rec ) {
-			return $this->fail( 'ngb_missing', 'Reciprocal member not found.', 404 );
+			return $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
 		}
-		\NGB\Domain\BookingService::drop_player( 'reciprocal', $id );
+		\NCA\Domain\BookingService::drop_player( 'reciprocal', $id );
 		$wpdb->delete( Schema::t( 'reciprocal_members' ), array( 'id' => $id ) );
 		Logger::log( 'reciprocal.deleted', 'reciprocal', $id, 'Deleted reciprocal member ' . $rec['name'], $rec, null );
 		return $this->out( array( 'ok' => true ) );

@@ -1,19 +1,20 @@
 <?php
-namespace NGB;
+namespace NCA;
 
-use NGB\Audit\Logger;
-use NGB\Audit\RestAudit;
-use NGB\Core\Roles;
-use NGB\Core\Updater;
-use NGB\Database\Schema;
-use NGB\Frontend\AdminBarGuard;
-use NGB\Frontend\Headers;
-use NGB\Frontend\LoginGuard;
-use NGB\Frontend\Manifest;
-use NGB\Frontend\Router;
-use NGB\Frontend\ServiceWorkerRoute;
-use NGB\Frontend\UpdateEndpoint;
-use NGB\Notifications\Scheduler;
+use NCA\Audit\Logger;
+use NCA\Audit\RestAudit;
+use NCA\Auth\AppTokens;
+use NCA\Core\Roles;
+use NCA\Core\Updater;
+use NCA\Database\Schema;
+use NCA\Frontend\AdminBarGuard;
+use NCA\Frontend\Headers;
+use NCA\Frontend\LoginGuard;
+use NCA\Frontend\Manifest;
+use NCA\Frontend\Router;
+use NCA\Frontend\ServiceWorkerRoute;
+use NCA\Frontend\UpdateEndpoint;
+use NCA\Notifications\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,6 +34,7 @@ final class Plugin {
 		RestAudit::init();
 		Scheduler::init();
 		Roles::init_hooks();
+		AppTokens::init();
 
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest' ) );
 	}
@@ -40,6 +42,7 @@ final class Plugin {
 	public static function register_rest(): void {
 		$controllers = array(
 			Rest\AuthController::class,
+			Rest\AppAuthController::class,
 			Rest\SheetController::class,
 			Rest\BookingsController::class,
 			Rest\ProfileController::class,

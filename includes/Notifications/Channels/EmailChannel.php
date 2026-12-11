@@ -1,7 +1,7 @@
 <?php
-namespace NGB\Notifications\Channels;
+namespace NCA\Notifications\Channels;
 
-use NGB\Core\Settings;
+use NCA\Core\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,11 +20,11 @@ final class EmailChannel {
 			'invite_member' => 'member-invite',
 			'invite_staff'  => 'staff-invite',
 		);
-		$file = NGB_PATH . 'templates/emails/' . ( $map[ $event ] ?? 'booking-confirmed' ) . '.php';
+		$file = NCA_PATH . 'templates/emails/' . ( $map[ $event ] ?? 'booking-confirmed' ) . '.php';
 		$vars = array_merge( array( 'club' => Settings::get( 'display.club_name', 'Nyeri Club' ), 'support_phone' => Settings::get( 'display.support_phone', '' ) ), $vars );
 		$e    = include $file; // returns title, intro, card (bool), cta_url, cta_label, note, preheader, subject.
 		ob_start();
-		include NGB_PATH . 'templates/emails/base.php';
+		include NCA_PATH . 'templates/emails/base.php';
 		$html = (string) ob_get_clean();
 		$text = trim( $e['title'] . "\n\n" . $e['intro'] );
 		if ( ! empty( $e['card'] ) ) {

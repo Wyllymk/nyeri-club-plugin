@@ -1,10 +1,10 @@
 <?php
-namespace NGB;
+namespace NCA;
 
-use NGB\Core\Roles;
-use NGB\Database\Schema;
-use NGB\Frontend\Router;
-use NGB\Notifications\Scheduler;
+use NCA\Core\Roles;
+use NCA\Database\Schema;
+use NCA\Frontend\Router;
+use NCA\Notifications\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,8 +15,8 @@ final class Activator {
 		Router::add_rules();
 		flush_rewrite_rules( false );
 		Scheduler::schedule();
-		if ( false === get_option( 'ngb_settings', false ) ) {
-			add_option( 'ngb_settings', array(), '', true );
+		if ( false === get_option( 'nca_settings', false ) ) {
+			add_option( 'nca_settings', array(), '', true );
 		}
 	}
 }

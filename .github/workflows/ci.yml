@@ -23,7 +23,7 @@ jobs:
         run: |
           set -e
           HEADER=$(grep -m1 '^ \* Version:' nyeri-club.php | sed 's/.*Version: *//' | tr -d '[:space:]')
-          CONST=$(grep -m1 "define( 'NGB_VERSION'" nyeri-club.php | sed "s/.*'\([0-9][0-9.]*\)'.*/\1/")
+          CONST=$(grep -m1 "define( 'NCA_VERSION'" nyeri-club.php | sed "s/.*'\([0-9][0-9.]*\)'.*/\1/")
           echo "header=$HEADER constant=$CONST"
           test -n "$HEADER" || { echo "No Version header"; exit 1; }
           test "$HEADER" = "$CONST" || { echo "Version mismatch"; exit 1; }

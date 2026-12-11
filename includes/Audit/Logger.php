@@ -1,10 +1,10 @@
 <?php
-namespace NGB\Audit;
+namespace NCA\Audit;
 
-use NGB\Core\Roles;
-use NGB\Core\Security;
-use NGB\Core\Settings;
-use NGB\Database\Schema;
+use NCA\Core\Roles;
+use NCA\Core\Security;
+use NCA\Core\Settings;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 

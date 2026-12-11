@@ -1,7 +1,7 @@
 <?php
-namespace NGB\Notifications;
+namespace NCA\Notifications;
 
-use NGB\Database\Schema;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 

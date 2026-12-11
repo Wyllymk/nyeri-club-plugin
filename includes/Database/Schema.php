@@ -1,17 +1,29 @@
 <?php
-namespace NGB\Database;
+namespace NCA\Database;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 	public static function t( string $name ): string {
 		global $wpdb;
-		return $wpdb->prefix . 'ngb_' . $name;
+		return $wpdb->prefix . 'nca_' . $name;
 	}
 
 	public static function maybe_upgrade(): void {
-		if ( get_option( 'ngb_db_version' ) !== NGB_DB_VERSION ) {
+		if ( get_option( 'nca_db_version' ) !== NCA_DB_VERSION ) {
 			self::install();
+		}
+	}
+
+	/** Renames tables that a copy of the old system left behind. Safe to run again. */
+	private static function rename_legacy_tables(): void {
+		global $wpdb;
+		foreach ( array( 'bookings', 'booking_players', 'reciprocal_members', 'schedule_rules', 'blocks', 'reserved_slots', 'reserved_allowed', 'notifications', 'audit_log', 'login_tokens' ) as $name ) {
+			$old = $wpdb->prefix . 'ngb_' . $name;
+			$new = self::t( $name );
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $old ) ) && ! $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $new ) ) ) {
+				$wpdb->query( "RENAME TABLE `{$old}` TO `{$new}`" );
+			}
 		}
 	}
 
@@ -182,14 +194,32 @@ final class Schema {
   KEY user (user_id,expires_at)
 ) $c;";
 
-		$old = get_option( 'ngb_db_version' );
+		$sql[] = "CREATE TABLE " . self::t( 'app_tokens' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  token_hash char(64) NOT NULL,
+  device varchar(80) DEFAULT NULL,
+  ip varchar(45) DEFAULT NULL,
+  last_used_at datetime DEFAULT NULL,
+  expires_at datetime NOT NULL,
+  revoked_at datetime DEFAULT NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY token (token_hash),
+  KEY user (user_id,revoked_at)
+) $c;";
+
+		/** Hash of the old core table names, renamed once at version 1.3.0. */
+		self::rename_legacy_tables();
+
+		$old = get_option( 'nca_db_version' );
 		foreach ( $sql as $q ) {
 			dbDelta( $q );
 		}
-		update_option( 'ngb_db_version', NGB_DB_VERSION, true );
+		update_option( 'nca_db_version', NCA_DB_VERSION, true );
 		// Installs from before 1.2 had SMS on by default. Switch it off until a provider is set up.
-		if ( $old && version_compare( (string) $old, '1.2.0', '<' ) && ! \NGB\Notifications\Channels\SmsChannel::gateway()->configured() ) {
-			\NGB\Core\Settings::put( 'notifications', 'sms_enabled', false );
+		if ( $old && version_compare( (string) $old, '1.2.0', '<' ) && ! \NCA\Notifications\Channels\SmsChannel::gateway()->configured() ) {
+			\NCA\Core\Settings::put( 'notifications', 'sms_enabled', false );
 		}
 	}
 }

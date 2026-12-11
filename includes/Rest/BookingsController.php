@@ -1,7 +1,7 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Domain\BookingService;
+use NCA\Domain\BookingService;
 
 defined( 'ABSPATH' ) || exit;
 

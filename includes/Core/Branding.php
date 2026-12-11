@@ -1,5 +1,5 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -11,7 +11,7 @@ final class Branding {
 	}
 
 	public static function avatar_url( int $uid ): string {
-		$id = (int) get_user_meta( $uid, 'ngb_avatar', true );
+		$id = (int) get_user_meta( $uid, 'nca_avatar', true );
 		return $id ? (string) wp_get_attachment_image_url( $id, 'thumbnail' ) : '';
 	}
 }

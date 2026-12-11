@@ -1,14 +1,14 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Core\Cache;
-use NGB\Core\Clock;
-use NGB\Core\Secrets;
-use NGB\Core\Uploads;
-use NGB\Core\Settings;
-use NGB\Database\Schema;
-use NGB\Notifications\Channels\SmsChannel;
+use NCA\Audit\Logger;
+use NCA\Core\Cache;
+use NCA\Core\Clock;
+use NCA\Core\Secrets;
+use NCA\Core\Uploads;
+use NCA\Core\Settings;
+use NCA\Database\Schema;
+use NCA\Notifications\Channels\SmsChannel;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,19 +31,19 @@ final class SettingsController extends BaseController {
 	}
 
 	public function all() {
-		$key = defined( 'NGB_SMSLEOPARD_KEY' ) && NGB_SMSLEOPARD_KEY ? (string) NGB_SMSLEOPARD_KEY : Secrets::get( 'sms_key' );
+		$key = defined( 'NCA_SMSLEOPARD_KEY' ) && NCA_SMSLEOPARD_KEY ? (string) NCA_SMSLEOPARD_KEY : Secrets::get( 'sms_key' );
 		return $this->out(
 			array(
 				'settings' => Settings::all(),
 				'sms'      => array(
 					'configured'  => SmsChannel::gateway()->configured(),
 					'key_set'     => '' !== $key,
-					'secret_set'  => defined( 'NGB_SMSLEOPARD_SECRET' ) && NGB_SMSLEOPARD_SECRET ? true : Secrets::has( 'sms_secret' ),
+					'secret_set'  => defined( 'NCA_SMSLEOPARD_SECRET' ) && NCA_SMSLEOPARD_SECRET ? true : Secrets::has( 'sms_secret' ),
 					'key_hint'    => '' !== $key ? '...' . substr( $key, -4 ) : '',
-					'from_config' => defined( 'NGB_SMSLEOPARD_KEY' ) && NGB_SMSLEOPARD_KEY,
+					'from_config' => defined( 'NCA_SMSLEOPARD_KEY' ) && NCA_SMSLEOPARD_KEY,
 				),
-				'turnstile' => array( 'secret_set' => '' !== \NGB\Core\Turnstile::secret(), 'active' => \NGB\Core\Turnstile::active() ),
-				'logo'     => Settings::get( 'display.logo_id', 0 ) ? \NGB\Core\Branding::logo_url() : '',
+				'turnstile' => array( 'secret_set' => '' !== \NCA\Core\Turnstile::secret(), 'active' => \NCA\Core\Turnstile::active() ),
+				'logo'     => Settings::get( 'display.logo_id', 0 ) ? \NCA\Core\Branding::logo_url() : '',
 			)
 		);
 	}
@@ -60,7 +60,7 @@ final class SettingsController extends BaseController {
 			wp_delete_attachment( $old, true );
 		}
 		Logger::log( 'settings.logo', 'settings', null, 'Changed the club logo' );
-		return $this->out( array( 'logo' => \NGB\Core\Branding::logo_url() ) );
+		return $this->out( array( 'logo' => \NCA\Core\Branding::logo_url() ) );
 	}
 
 	public function drop_logo() {
@@ -188,7 +188,7 @@ final class SettingsController extends BaseController {
 			}
 		}
 		if ( $e ) {
-			return $this->fail( 'ngb_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
+			return $this->fail( 'nca_invalid', 'Some details need fixing.', 422, array( 'fields' => $e ) );
 		}
 		$wpdb->insert( Schema::t( 'schedule_rules' ), $row );
 		$id = (int) $wpdb->insert_id;
@@ -209,7 +209,7 @@ final class SettingsController extends BaseController {
 		$id  = (int) $r['id'];
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id=%d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( ! $row ) {
-			return $this->fail( 'ngb_missing', 'Rule not found.', 404 );
+			return $this->fail( 'nca_missing', 'Rule not found.', 404 );
 		}
 		$wpdb->delete( $t, array( 'id' => $id ) );
 		Cache::bump( 'rules' );

@@ -1,8 +1,8 @@
 <?php
-namespace NGB\Domain;
+namespace NCA\Domain;
 
-use NGB\Core\Roles;
-use NGB\Database\Schema;
+use NCA\Core\Roles;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,23 +19,23 @@ final class People {
 			'first_name'    => (string) $u->first_name,
 			'last_name'     => (string) $u->last_name,
 			'name'          => trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name,
-			'member_no'     => (string) get_user_meta( $u->ID, 'ngb_member_no', true ),
+			'member_no'     => (string) get_user_meta( $u->ID, 'nca_member_no', true ),
 			'email'         => $u->user_email,
-			'phone'         => (string) get_user_meta( $u->ID, 'ngb_phone', true ),
+			'phone'         => (string) get_user_meta( $u->ID, 'nca_phone', true ),
 			'status'        => self::status( $u->ID ),
-			'optout_sms'    => (bool) get_user_meta( $u->ID, 'ngb_optout_sms', true ),
-			'optout_email'  => (bool) get_user_meta( $u->ID, 'ngb_optout_email', true ),
+			'optout_sms'    => (bool) get_user_meta( $u->ID, 'nca_optout_sms', true ),
+			'optout_email'  => (bool) get_user_meta( $u->ID, 'nca_optout_email', true ),
 			'title'         => Roles::is_staff( $u ) ? Roles::label( $u ) : '',
 			'role'          => in_array( 'administrator', (array) $u->roles, true ) ? 'administrator' : ( Roles::is_staff( $u ) ? 'staff' : 'member' ),
 			'created'       => mysql2date( 'Y-m-d', $u->user_registered ),
-			'avatar'        => \NGB\Core\Branding::avatar_url( $u->ID ),
+			'avatar'        => \NCA\Core\Branding::avatar_url( $u->ID ),
 			// Accounts made by the club get a random password nobody knows, until the person sets one.
-			'has_password'  => (bool) get_user_meta( $u->ID, 'ngb_pw_set', true ),
+			'has_password'  => (bool) get_user_meta( $u->ID, 'nca_pw_set', true ),
 		);
 	}
 
 	public static function status( int $uid ): string {
-		$s = (string) get_user_meta( $uid, 'ngb_status', true );
+		$s = (string) get_user_meta( $uid, 'nca_status', true );
 		return 'suspended' === $s ? 'suspended' : 'active';
 	}
 
@@ -91,7 +91,7 @@ final class People {
 			'id'        => (int) $p['member_user_id'],
 			'name'      => $u ? ( trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name ) : 'Former member',
 			'detail'    => '',
-			'member_no' => $u ? (string) get_user_meta( $u->ID, 'ngb_member_no', true ) : '',
+			'member_no' => $u ? (string) get_user_meta( $u->ID, 'nca_member_no', true ) : '',
 		);
 	}
 }

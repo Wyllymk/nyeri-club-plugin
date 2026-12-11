@@ -1,5 +1,5 @@
 <?php
-namespace NGB\Notifications\Gateways;
+namespace NCA\Notifications\Gateways;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -1,43 +1,160 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * The seven roles of the club app and what each one may do.
+ * Capability names are the contract: every route, page and menu item checks one.
+ */
 final class Roles {
-	const MEMBER = 'club_member';
-	const STAFF  = 'golf_admin';
+	const MEMBER          = 'member';
+	const RECEPTION       = 'reception';
+	const GATE            = 'gate';
+	const CLUB_ADMIN      = 'club_admin';
+	const CHAIRMAN        = 'chairman';
+	const GENERAL_MANAGER = 'general_manager';
+	const ADMIN           = 'administrator';
 
-	public static function member_caps(): array {
-		return array( 'read' => true, 'ngb_book' => true );
-	}
-
-	public static function staff_caps(): array {
+	/** Golf, shared by every role above a member. */
+	public static function golf_caps(): array {
 		return array(
-			'read'                => true,
-			'ngb_book'            => true,
-			'ngb_book_for_others' => true,
-			'ngb_manage_members'  => true,
-			'ngb_manage_settings' => true,
-			'ngb_manage_reserved' => true,
-			'ngb_view_logs'       => true,
+			'read'                 => true,
+			'nca_book'             => true,
+			'nca_book_for_others'  => true,
+			'nca_view_sheet'       => true,
+			'nca_manage_members'   => true,
+			'nca_manage_schedule'  => true,
+			'nca_manage_blocks'    => true,
+			'nca_manage_reserved'  => true,
+			'nca_manage_settings'  => true,
+			'nca_view_logs'        => true,
 		);
 	}
 
+	/** Guest desk and visitor records. */
+	public static function visitor_caps(): array {
+		return array(
+			'nca_view_visitors'         => true,
+			'nca_desk_signin'           => true,
+			'nca_register_visits'       => true,
+			'nca_manage_guests'         => true,
+			'nca_manage_suppliers'      => true,
+			'nca_manage_accommodation'  => true,
+			'nca_manage_reciprocal'     => true,
+			'nca_view_reports'          => true,
+			'nca_export'                => true,
+		);
+	}
+
+	public static function caps_for( string $role ): array {
+		$member    = array( 'read' => true, 'nca_book' => true );
+		$reception = array_merge(
+			array( 'read' => true, 'nca_view_sheet' => true, 'nca_view_visitors' => true, 'nca_desk_signin' => true, 'nca_register_visits' => true ),
+			array( 'nca_manage_guests' => true, 'nca_manage_suppliers' => true, 'nca_manage_accommodation' => true, 'nca_manage_reciprocal' => true, 'nca_export' => true )
+		);
+		$gate      = array( 'read' => true, 'nca_view_sheet' => true, 'nca_view_visitors' => true, 'nca_desk_signin' => true );
+		$senior    = array_merge(
+			self::golf_caps(),
+			self::visitor_caps(),
+			array( 'nca_manage_staff' => true, 'nca_view_audit' => true, 'nca_manage_visitor_settings' => true )
+		);
+
+		switch ( $role ) {
+			case self::MEMBER:
+				return $member;
+			case self::RECEPTION:
+				return $reception;
+			case self::GATE:
+				return $gate;
+			case self::CLUB_ADMIN:
+				return array_merge( self::golf_caps(), array( 'nca_view_visitors' => true ) );
+			case self::CHAIRMAN:
+			case self::GENERAL_MANAGER:
+				return $senior;
+		}
+		return array();
+	}
+
+	/** Role name => label. */
+	public static function all(): array {
+		return array(
+			self::MEMBER          => 'Member',
+			self::RECEPTION       => 'Reception',
+			self::GATE            => 'Gate',
+			self::CLUB_ADMIN      => 'Club admin',
+			self::CHAIRMAN        => 'Chairman',
+			self::GENERAL_MANAGER => 'General manager',
+		);
+	}
+
+	/** Every capability the app defines. */
+	public static function every_cap(): array {
+		$caps = array( 'read' => true );
+		foreach ( array( self::MEMBER, self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::CHAIRMAN ) as $role ) {
+			$caps = array_merge( $caps, self::caps_for( $role ) );
+		}
+		$caps['manage_options'] = true;
+		return $caps;
+	}
+
 	public static function install(): void {
-		remove_role( self::MEMBER );
-		remove_role( self::STAFF );
-		add_role( self::MEMBER, 'Club member', self::member_caps() );
-		add_role( self::STAFF, 'Golf admin', self::staff_caps() );
-		$admin = get_role( 'administrator' );
+		// Names from the old systems. They must not exist in the new app.
+		foreach ( array( 'club_member', 'golf_admin' ) as $old ) {
+			remove_role( $old );
+		}
+		foreach ( self::all() as $role => $label ) {
+			remove_role( $role );
+			add_role( $role, $label, self::caps_for( $role ) );
+		}
+		$admin = get_role( self::ADMIN );
 		if ( $admin ) {
-			foreach ( array_keys( self::staff_caps() ) as $cap ) {
+			foreach ( array_keys( self::every_cap() ) as $cap ) {
 				$admin->add_cap( $cap );
 			}
 		}
 	}
 
+	/** Map an account coming from the old systems onto a new role. */
+	public static function legacy_map(): array {
+		return array(
+			'club_member'     => self::MEMBER,
+			'golf_admin'      => self::CLUB_ADMIN,
+			'member'          => self::MEMBER,
+			'reception'       => self::RECEPTION,
+			'gate'            => self::GATE,
+			'chairman'        => self::CHAIRMAN,
+			'general_manager' => self::GENERAL_MANAGER,
+			'administrator'   => self::ADMIN,
+		);
+	}
+
+	/** Rewrite any role that still carries an old name. Returns the number changed. */
+	public static function migrate_accounts(): int {
+		$map     = self::legacy_map();
+		$changed = 0;
+		foreach ( get_users( array( 'fields' => 'all' ) ) as $user ) {
+			$roles = (array) $user->roles;
+			$new   = array();
+			foreach ( $roles as $role ) {
+				$new[] = $map[ $role ] ?? $role;
+			}
+			if ( $new === $roles ) {
+				continue;
+			}
+			$primary = array_shift( $new );
+			if ( $primary ) {
+				$user->set_role( $primary );
+				foreach ( $new as $extra ) {
+					$user->add_role( $extra );
+				}
+				++$changed;
+			}
+		}
+		return $changed;
+	}
+
 	public static function init_hooks(): void {
-		// Session length depends on role.
 		add_filter( 'auth_cookie_expiration', array( __CLASS__, 'cookie_expiration' ), 10, 3 );
 	}
 
@@ -51,9 +168,16 @@ final class Roles {
 		return max( 1, $hours ) * HOUR_IN_SECONDS;
 	}
 
+	/** Anyone who works behind the desk or in the office. */
 	public static function is_staff( $user ): bool {
 		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
-		return $user && $user->has_cap( 'ngb_book_for_others' );
+		return $user && $user->has_cap( 'nca_book_for_others' );
+	}
+
+	/** Desk and gate work. */
+	public static function is_desk( $user ): bool {
+		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
+		return $user && $user->has_cap( 'nca_desk_signin' );
 	}
 
 	public static function is_member( $user ): bool {
@@ -61,18 +185,29 @@ final class Roles {
 		return $user && in_array( self::MEMBER, (array) $user->roles, true );
 	}
 
+	/** The role name that decides the home screen. Senior roles win over the rest. */
+	public static function primary_role( \WP_User $user ): string {
+		$roles = (array) $user->roles;
+		foreach ( array( self::ADMIN, self::GENERAL_MANAGER, self::CHAIRMAN, self::CLUB_ADMIN, self::RECEPTION, self::GATE, self::MEMBER ) as $role ) {
+			if ( in_array( $role, $roles, true ) ) {
+				return $role;
+			}
+		}
+		return $roles ? (string) $roles[0] : self::MEMBER;
+	}
+
 	public static function label( \WP_User $user ): string {
-		if ( in_array( 'administrator', (array) $user->roles, true ) ) {
-			return 'Administrator';
-		}
-		if ( self::is_staff( $user ) ) {
-			$t = (string) get_user_meta( $user->ID, 'ngb_staff_title', true );
-			return '' !== $t ? $t : 'Golf admin';
-		}
-		return 'Member';
+		$all = self::all() + array( self::ADMIN => 'Administrator' );
+		return $all[ self::primary_role( $user ) ] ?? 'Member';
 	}
 
 	public static function home_for( \WP_User $user ): string {
-		return self::is_staff( $user ) ? home_url( '/dashboard' ) : home_url( '/book' );
+		if ( self::is_staff( $user ) ) {
+			return home_url( '/dashboard' );
+		}
+		if ( self::is_desk( $user ) ) {
+			return home_url( '/tee-sheet' );
+		}
+		return home_url( '/book' );
 	}
 }

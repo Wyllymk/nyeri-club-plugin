@@ -1,14 +1,14 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
 /** Encrypted values kept out of the settings the browser sees (API keys). */
 final class Secrets {
-	const OPT = 'ngb_secrets';
+	const OPT = 'nca_secrets';
 
 	private static function key(): string {
-		return sodium_crypto_generichash( 'ngb|' . wp_salt( 'auth' ), '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
+		return sodium_crypto_generichash( 'nca|' . wp_salt( 'auth' ), '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
 	}
 
 	public static function set( string $name, string $value ): void {

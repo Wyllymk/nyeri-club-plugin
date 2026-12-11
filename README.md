@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.1.0
+- **Version:** 2.2.0
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -28,18 +28,18 @@ The plugin updates itself from GitHub releases. The repo is private, so the site
 
 ```php
 // wp-config.php
-define( 'NGB_GITHUB_TOKEN', 'github_pat_...' );
+define( 'NCA_GITHUB_TOKEN', 'github_pat_...' );
 ```
 
 The token stays on the server. WordPress asks this site for the zip, and this site
 fetches it from GitHub with the token. The link is signed and tied to a version.
 
-Clear the check by deleting the transient `ngb_release_plugin` if you push a release
+Clear the check by deleting the transient `nca_release_plugin` if you push a release
 and want the update screen to see it at once.
 
 ## Release a new version
 
-1. Change the version in `nyeri-club.php` in two places: the `Version:` header and `NGB_VERSION`.
+1. Change the version in `nyeri-club.php` in two places: the `Version:` header and `NCA_VERSION`.
 2. Add the change to the changelog below.
 3. Commit and push.
 4. Tag it: `git tag v2.1.1 && git push origin v2.1.1`.
@@ -66,9 +66,22 @@ templates/emails/           email layouts
 find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 ```
 
-CI runs this on every push, plus a check that the header version matches `NGB_VERSION`.
+CI runs this on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.2.0 — 11 December 2026
+
+- Clean rename: namespace `NCA`, tables `wp_nca_*`, REST `nyeri-club/v1`, options and meta `nca_*`.
+  A one-time upgrade renames old tables and accounts on load.
+- Seven roles: member, reception, gate, club admin, chairman, general manager, administrator,
+  each with its own capability set (`includes/Core/Roles.php`).
+- Device tokens for the phone app: `POST /auth/app-token`, `POST /auth/app-token/refresh`,
+  `POST /auth/signout`, `GET /auth/devices`, `DELETE /auth/devices/{id}`. Only the hash is stored;
+  a password change revokes every token.
+- `GET /me/capabilities` returns the role and the capabilities the app may show.
+- The tee sheet is readable by the desk and gate, who do not book.
+- New table `wp_nca_app_tokens`; database version 1.3.0.
 
 ### 2.1.0 — 10 December 2026
 

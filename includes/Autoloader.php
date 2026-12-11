@@ -1,5 +1,5 @@
 <?php
-namespace NGB;
+namespace NCA;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -7,7 +7,7 @@ final class Autoloader {
 	public static function register( string $base ): void {
 		spl_autoload_register(
 			static function ( string $class ) use ( $base ): void {
-				if ( 0 !== strpos( $class, 'NGB\\' ) ) {
+				if ( 0 !== strpos( $class, 'NCA\\' ) ) {
 					return;
 				}
 				$rel  = str_replace( '\\', '/', substr( $class, 4 ) );

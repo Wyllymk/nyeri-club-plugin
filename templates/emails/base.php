@@ -5,7 +5,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 
-$logo   = esc_url( \NGB\Core\Branding::logo_url( 'medium' ) );
+$logo   = esc_url( \NCA\Core\Branding::logo_url( 'medium' ) );
 $club   = esc_html( $vars['club'] );
 $phone  = ! empty( $vars['support_phone'] ) ? esc_html( $vars['support_phone'] ) : '';
 $ink    = '#0f172a';

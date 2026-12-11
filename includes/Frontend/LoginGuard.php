@@ -1,9 +1,9 @@
 <?php
-namespace NGB\Frontend;
+namespace NCA\Frontend;
 
-use NGB\Core\Roles;
-use NGB\Core\Security;
-use NGB\Domain\People;
+use NCA\Core\Roles;
+use NCA\Core\Security;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +35,7 @@ final class LoginGuard {
 			'authenticate',
 			static function ( $user ) {
 				if ( Security::is_blocked( 'wp-login:ip:' . Security::ip(), 10 ) ) {
-					return new \WP_Error( 'ngb_locked', 'Too many attempts. Try again in 15 minutes.' );
+					return new \WP_Error( 'nca_locked', 'Too many attempts. Try again in 15 minutes.' );
 				}
 				return $user;
 			},
@@ -45,7 +45,7 @@ final class LoginGuard {
 
 	public static function block_suspended( $user ) {
 		if ( $user instanceof \WP_User && ! People::is_active( $user->ID ) ) {
-			return new \WP_Error( 'ngb_suspended', 'This account is suspended.' );
+			return new \WP_Error( 'nca_suspended', 'This account is suspended.' );
 		}
 		return $user;
 	}
@@ -73,7 +73,7 @@ final class LoginGuard {
 	}
 
 	public static function rest_headers( $response, $server, $request ) {
-		if ( 0 === strpos( $request->get_route(), '/nyeri-golf/v1' ) ) {
+		if ( 0 === strpos( $request->get_route(), '/nyeri-club/v1' ) ) {
 			$response->header( 'Cache-Control', 'no-store, max-age=0' );
 			$response->header( 'X-Content-Type-Options', 'nosniff' );
 		}

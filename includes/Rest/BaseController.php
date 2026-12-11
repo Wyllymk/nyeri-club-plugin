@@ -1,12 +1,12 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Core\Clock;
+use NCA\Core\Clock;
 
 defined( 'ABSPATH' ) || exit;
 
 abstract class BaseController {
-	const NS = 'nyeri-golf/v1';
+	const NS = 'nyeri-club/v1';
 
 	abstract public function register(): void;
 
@@ -19,27 +19,32 @@ abstract class BaseController {
 	}
 
 	public static function can_book(): bool {
-		return current_user_can( 'ngb_book' );
+		return current_user_can( 'nca_book' );
 	}
 
 	public static function is_staff(): bool {
-		return current_user_can( 'ngb_book_for_others' );
+		return current_user_can( 'nca_book_for_others' );
+	}
+
+	/** The sheet is readable by the desk and gate, who do not book for themselves. */
+	public static function can_view_sheet(): bool {
+		return current_user_can( 'nca_book' ) || current_user_can( 'nca_view_sheet' );
 	}
 
 	public static function can_members(): bool {
-		return current_user_can( 'ngb_manage_members' );
+		return current_user_can( 'nca_manage_members' );
 	}
 
 	public static function can_settings(): bool {
-		return current_user_can( 'ngb_manage_settings' );
+		return current_user_can( 'nca_manage_settings' );
 	}
 
 	public static function can_reserved(): bool {
-		return current_user_can( 'ngb_manage_reserved' );
+		return current_user_can( 'nca_manage_reserved' );
 	}
 
 	public static function can_logs(): bool {
-		return current_user_can( 'ngb_view_logs' );
+		return current_user_can( 'nca_view_logs' );
 	}
 
 	public static function pub(): bool {

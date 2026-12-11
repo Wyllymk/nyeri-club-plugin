@@ -1,9 +1,9 @@
 <?php
-namespace NGB\Frontend;
+namespace NCA\Frontend;
 
-use NGB\Core\Clock;
-use NGB\Core\Roles;
-use NGB\Core\Settings;
+use NCA\Core\Clock;
+use NCA\Core\Roles;
+use NCA\Core\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -16,7 +16,7 @@ final class Router {
 		'login-verify'      => array( 'tpl' => 'login-verify', 'access' => 'guest' ),
 		'book'              => array( 'tpl' => 'book', 'access' => 'member' ),
 		'staff'             => array( 'tpl' => 'staff-dashboard', 'access' => 'staff' ),
-		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'staff' ),
+		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'sheet' ),
 		'staff-members'     => array( 'tpl' => 'staff-members', 'access' => 'staff' ),
 		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'staff' ),
 		'staff-staff'       => array( 'tpl' => 'staff-staff', 'access' => 'staff' ),
@@ -40,39 +40,39 @@ final class Router {
 	}
 
 	public static function add_rules(): void {
-		add_rewrite_rule( '^login/verify/?$', 'index.php?ngb_page=login-verify', 'top' );
-		add_rewrite_rule( '^login/?$', 'index.php?ngb_page=login', 'top' );
-		add_rewrite_rule( '^book/?$', 'index.php?ngb_page=book', 'top' );
-		add_rewrite_rule( '^offline/?$', 'index.php?ngb_page=offline', 'top' );
+		add_rewrite_rule( '^login/verify/?$', 'index.php?nca_page=login-verify', 'top' );
+		add_rewrite_rule( '^login/?$', 'index.php?nca_page=login', 'top' );
+		add_rewrite_rule( '^book/?$', 'index.php?nca_page=book', 'top' );
+		add_rewrite_rule( '^offline/?$', 'index.php?nca_page=offline', 'top' );
 		foreach ( array( 'dashboard' => 'staff', 'tee-sheet' => 'staff-tee-sheet', 'members' => 'staff-members', 'reciprocal' => 'staff-reciprocal', 'team' => 'staff-staff', 'settings' => 'staff-settings', 'sms-logs' => 'staff-sms-logs', 'audit-logs' => 'staff-audit-logs', 'help' => 'help', 'privacy' => 'privacy', 'terms' => 'terms' ) as $path => $slug ) {
-			add_rewrite_rule( '^' . $path . '/?$', 'index.php?ngb_page=' . $slug, 'top' );
+			add_rewrite_rule( '^' . $path . '/?$', 'index.php?nca_page=' . $slug, 'top' );
 		}
 		// Old /staff/... links keep working.
-		add_rewrite_rule( '^staff(?:/(.*))?$', 'index.php?ngb_page=legacy&ngb_path=$matches[1]', 'top' );
-		add_rewrite_rule( '^manifest\.webmanifest$', 'index.php?ngb_asset=manifest', 'top' );
-		add_rewrite_rule( '^sw\.js$', 'index.php?ngb_asset=sw', 'top' );
+		add_rewrite_rule( '^staff(?:/(.*))?$', 'index.php?nca_page=legacy&nca_path=$matches[1]', 'top' );
+		add_rewrite_rule( '^manifest\.webmanifest$', 'index.php?nca_asset=manifest', 'top' );
+		add_rewrite_rule( '^sw\.js$', 'index.php?nca_asset=sw', 'top' );
 	}
 
 	public static function maybe_flush(): void {
-		if ( get_option( 'ngb_rules_ver' ) !== self::RULES_VERSION ) {
+		if ( get_option( 'nca_rules_ver' ) !== self::RULES_VERSION ) {
 			flush_rewrite_rules( false );
-			update_option( 'ngb_rules_ver', self::RULES_VERSION, true );
+			update_option( 'nca_rules_ver', self::RULES_VERSION, true );
 		}
 	}
 
 	public static function query_vars( array $v ): array {
-		$v[] = 'ngb_page';
-		$v[] = 'ngb_asset';
-		$v[] = 'ngb_path';
+		$v[] = 'nca_page';
+		$v[] = 'nca_asset';
+		$v[] = 'nca_path';
 		return $v;
 	}
 
 	public static function no_canonical( $url ) {
-		return get_query_var( 'ngb_page' ) || get_query_var( 'ngb_asset' ) ? false : $url;
+		return get_query_var( 'nca_page' ) || get_query_var( 'nca_asset' ) ? false : $url;
 	}
 
 	public static function current(): string {
-		return (string) get_query_var( 'ngb_page' );
+		return (string) get_query_var( 'nca_page' );
 	}
 
 	/** Access rules and the front page redirect. */
@@ -90,7 +90,7 @@ final class Router {
 		}
 		if ( 'legacy' === $slug ) {
 			$map = array( '' => 'dashboard', 'staff' => 'team' );
-			$p   = trim( (string) get_query_var( 'ngb_path' ), '/' );
+			$p   = trim( (string) get_query_var( 'nca_path' ), '/' );
 			wp_safe_redirect( home_url( '/' . ( $map[ $p ] ?? $p ) ), 301 );
 			exit;
 		}
@@ -100,23 +100,26 @@ final class Router {
 			wp_safe_redirect( Roles::home_for( $user ) );
 			exit;
 		}
-		if ( in_array( $access, array( 'member', 'staff', 'user' ), true ) ) {
+		if ( in_array( $access, array( 'member', 'staff', 'sheet', 'user' ), true ) ) {
 			if ( ! is_user_logged_in() ) {
 				$next = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
 				wp_safe_redirect( add_query_arg( 'next', rawurlencode( $next ), home_url( '/login' ) ) );
 				exit;
 			}
 			if ( 'staff' === $access && ! Roles::is_staff( $user ) ) {
-				wp_safe_redirect( home_url( '/book' ) );
+				wp_safe_redirect( Roles::home_for( $user ) );
 				exit;
 			}
-			if ( 'member' === $access && ! $user->has_cap( 'ngb_book' ) ) {
+			if ( 'sheet' === $access && ! $user->has_cap( 'nca_view_sheet' ) && ! $user->has_cap( 'nca_book' ) ) {
+				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
+			}
+			if ( 'member' === $access && ! $user->has_cap( 'nca_book' ) ) {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 		}
-		if ( is_user_logged_in() && 'any' !== $access && false === get_transient( $k = 'ngb_pv_' . $user->ID . $slug ) ) {
+		if ( is_user_logged_in() && 'any' !== $access && false === get_transient( $k = 'nca_pv_' . $user->ID . $slug ) ) {
 			set_transient( $k, 1, 300 );
-			\NGB\Audit\Logger::log( 'page.view', 'page', null, 'Opened ' . wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) );
+			\NCA\Audit\Logger::log( 'page.view', 'page', null, 'Opened ' . wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) );
 		}
 		global $wp_query;
 		$wp_query->is_404 = false;
@@ -140,12 +143,12 @@ final class Router {
 	public static function boot_data(): array {
 		$user = wp_get_current_user();
 		$data = array(
-			'rest'     => esc_url_raw( rest_url( 'nyeri-golf/v1/' ) ),
+			'rest'     => esc_url_raw( rest_url( 'nyeri-club/v1/' ) ),
 			'nonce'    => wp_create_nonce( 'wp_rest' ),
 			'home'     => home_url( '/' ),
 			'page'     => self::current(),
 			'today'    => Clock::today(),
-			'sw'       => home_url( '/?ngb_asset=sw' ),
+			'sw'       => home_url( '/?nca_asset=sw' ),
 			'settings' => Settings::public_view(),
 			'user'     => null,
 		);
@@ -156,7 +159,7 @@ final class Router {
 				'first' => $user->first_name ?: $user->display_name,
 				'role'  => Roles::is_staff( $user ) ? 'staff' : 'member',
 				'title' => Roles::label( $user ),
-				'avatar' => \NGB\Core\Branding::avatar_url( $user->ID ),
+				'avatar' => \NCA\Core\Branding::avatar_url( $user->ID ),
 				'admin' => current_user_can( 'manage_options' ),
 			);
 		}

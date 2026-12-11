@@ -1,9 +1,9 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Core\Clock;
-use NGB\Database\Schema;
+use NCA\Audit\Logger;
+use NCA\Core\Clock;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 

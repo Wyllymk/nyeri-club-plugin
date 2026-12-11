@@ -1,17 +1,17 @@
 <?php
-namespace NGB\Notifications;
+namespace NCA\Notifications;
 
-use NGB\Audit\Logger;
-use NGB\Core\Settings;
-use NGB\Database\Schema;
-use NGB\Domain\People;
-use NGB\Notifications\Channels\EmailChannel;
-use NGB\Notifications\Channels\SmsChannel;
+use NCA\Audit\Logger;
+use NCA\Core\Settings;
+use NCA\Database\Schema;
+use NCA\Domain\People;
+use NCA\Notifications\Channels\EmailChannel;
+use NCA\Notifications\Channels\SmsChannel;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Scheduler {
-	const HOOK = 'ngb_process_queue';
+	const HOOK = 'nca_process_queue';
 
 	public static function init(): void {
 		add_filter( 'cron_schedules', array( __CLASS__, 'schedules' ) );
@@ -20,13 +20,13 @@ final class Scheduler {
 	}
 
 	public static function schedules( array $s ): array {
-		$s['ngb_five_minutes'] = array( 'interval' => 300, 'display' => 'Every 5 minutes' );
+		$s['nca_five_minutes'] = array( 'interval' => 300, 'display' => 'Every 5 minutes' );
 		return $s;
 	}
 
 	public static function schedule(): void {
 		if ( ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_event( time() + 60, 'ngb_five_minutes', self::HOOK );
+			wp_schedule_event( time() + 60, 'nca_five_minutes', self::HOOK );
 		}
 	}
 
@@ -37,21 +37,21 @@ final class Scheduler {
 	public static function cron(): void {
 		self::run( 40 );
 		Delivery::poll( 25 );
-		if ( get_transient( 'ngb_purged' ) === false ) {
-			set_transient( 'ngb_purged', 1, DAY_IN_SECONDS );
+		if ( get_transient( 'nca_purged' ) === false ) {
+			set_transient( 'nca_purged', 1, DAY_IN_SECONDS );
 			Logger::purge();
 		}
 	}
 
 	public static function run( int $limit = 40 ): void {
-		if ( get_transient( 'ngb_queue_lock' ) ) {
+		if ( get_transient( 'nca_queue_lock' ) ) {
 			return;
 		}
-		set_transient( 'ngb_queue_lock', 1, 120 );
+		set_transient( 'nca_queue_lock', 1, 120 );
 		foreach ( Queue::due( $limit ) as $row ) {
 			self::process( $row );
 		}
-		delete_transient( 'ngb_queue_lock' );
+		delete_transient( 'nca_queue_lock' );
 	}
 
 	private static function process( array $row ): void {

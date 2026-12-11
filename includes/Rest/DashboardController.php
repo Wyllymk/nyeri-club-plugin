@@ -1,9 +1,9 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Core\Clock;
-use NGB\Database\Schema;
-use NGB\Domain\BookingService;
+use NCA\Core\Clock;
+use NCA\Database\Schema;
+use NCA\Domain\BookingService;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,11 +43,11 @@ final class DashboardController extends BaseController {
 		}
 		$members = new \WP_User_Query(
 			array(
-				'role'        => 'club_member',
+				'role'        => 'member',
 				'fields'      => 'ID',
 				'number'      => 1,
 				'count_total' => true,
-				'meta_query'  => array( 'relation' => 'OR', array( 'key' => 'ngb_status', 'compare' => 'NOT EXISTS' ), array( 'key' => 'ngb_status', 'value' => 'suspended', 'compare' => '!=' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_query'  => array( 'relation' => 'OR', array( 'key' => 'nca_status', 'compare' => 'NOT EXISTS' ), array( 'key' => 'nca_status', 'value' => 'suspended', 'compare' => '!=' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
 			)
 		);
 		$n       = Schema::t( 'notifications' );

@@ -1,10 +1,10 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Auth\Passwordless;
-use NGB\Audit\Logger;
-use NGB\Domain\MemberService;
-use NGB\Domain\People;
+use NCA\Auth\Passwordless;
+use NCA\Audit\Logger;
+use NCA\Domain\MemberService;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,7 +45,7 @@ final class MembersController extends BaseController {
 	public function get( \WP_REST_Request $r ) {
 		$m = People::member( (int) $r['id'] );
 		if ( ! $m || 'member' !== $m['role'] ) {
-			return $this->fail( 'ngb_missing', 'Member not found.', 404 );
+			return $this->fail( 'nca_missing', 'Member not found.', 404 );
 		}
 		$m['history'] = MemberService::history( $m['id'] );
 		return $this->out( $m );
@@ -71,11 +71,11 @@ final class MembersController extends BaseController {
 	/** Staff set pictures for members and other staff. Only an administrator changes an administrator. */
 	private function target( int $id ) {
 		$u = get_userdata( $id );
-		if ( ! $u || ( ! \NGB\Core\Roles::is_staff( $u ) && ! \NGB\Core\Roles::is_member( $u ) ) ) {
-			return $this->fail( 'ngb_missing', 'Person not found.', 404 );
+		if ( ! $u || ( ! \NCA\Core\Roles::is_staff( $u ) && ! \NCA\Core\Roles::is_member( $u ) ) ) {
+			return $this->fail( 'nca_missing', 'Person not found.', 404 );
 		}
 		if ( in_array( 'administrator', (array) $u->roles, true ) && ! current_user_can( 'manage_options' ) ) {
-			return $this->fail( 'ngb_forbidden', 'Only an administrator can change an administrator.', 403 );
+			return $this->fail( 'nca_forbidden', 'Only an administrator can change an administrator.', 403 );
 		}
 		return $u;
 	}
@@ -86,17 +86,17 @@ final class MembersController extends BaseController {
 			return $u;
 		}
 		$f  = $r->get_file_params();
-		$id = \NGB\Core\Uploads::image( $f['file'] ?? array(), 'avatar' );
+		$id = \NCA\Core\Uploads::image( $f['file'] ?? array(), 'avatar' );
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
-		$old = (int) get_user_meta( $u->ID, 'ngb_avatar', true );
-		update_user_meta( $u->ID, 'ngb_avatar', $id );
+		$old = (int) get_user_meta( $u->ID, 'nca_avatar', true );
+		update_user_meta( $u->ID, 'nca_avatar', $id );
 		if ( $old ) {
 			wp_delete_attachment( $old, true );
 		}
 		Logger::log( 'profile.avatar', 'user', $u->ID, 'Changed the picture of ' . $u->display_name );
-		return $this->out( array( 'avatar' => \NGB\Core\Branding::avatar_url( $u->ID ) ) );
+		return $this->out( array( 'avatar' => \NCA\Core\Branding::avatar_url( $u->ID ) ) );
 	}
 
 	public function drop_avatar( \WP_REST_Request $r ) {
@@ -104,8 +104,8 @@ final class MembersController extends BaseController {
 		if ( is_wp_error( $u ) ) {
 			return $u;
 		}
-		$old = (int) get_user_meta( $u->ID, 'ngb_avatar', true );
-		delete_user_meta( $u->ID, 'ngb_avatar' );
+		$old = (int) get_user_meta( $u->ID, 'nca_avatar', true );
+		delete_user_meta( $u->ID, 'nca_avatar' );
 		if ( $old ) {
 			wp_delete_attachment( $old, true );
 		}
@@ -115,8 +115,8 @@ final class MembersController extends BaseController {
 
 	public function invite( \WP_REST_Request $r ) {
 		$u = get_userdata( (int) $r['id'] );
-		if ( ! $u || ! \NGB\Core\Roles::is_member( $u ) ) {
-			return $this->fail( 'ngb_missing', 'Member not found.', 404 );
+		if ( ! $u || ! \NCA\Core\Roles::is_member( $u ) ) {
+			return $this->fail( 'nca_missing', 'Member not found.', 404 );
 		}
 		Passwordless::send_invite( $u, 'member' );
 		Logger::log( 'member.invited', 'user', $u->ID, 'Sent sign in invite to ' . $u->display_name );

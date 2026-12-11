@@ -1,16 +1,16 @@
 <?php
-namespace NGB\Auth;
+namespace NCA\Auth;
 
-use NGB\Audit\Logger;
-use NGB\Core\Clock;
-use NGB\Core\Security;
-use NGB\Core\Settings;
-use NGB\Database\Schema;
-use NGB\Domain\MemberService;
-use NGB\Domain\People;
-use NGB\Notifications\Channels\EmailChannel;
-use NGB\Notifications\Channels\SmsChannel;
-use NGB\Notifications\Queue;
+use NCA\Audit\Logger;
+use NCA\Core\Clock;
+use NCA\Core\Security;
+use NCA\Core\Settings;
+use NCA\Database\Schema;
+use NCA\Domain\MemberService;
+use NCA\Domain\People;
+use NCA\Notifications\Channels\EmailChannel;
+use NCA\Notifications\Channels\SmsChannel;
+use NCA\Notifications\Queue;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,7 +43,7 @@ final class Passwordless {
 			if ( ! Settings::get( 'notifications.sms_enabled', false ) || ! SmsChannel::gateway()->configured() ) {
 				return;
 			}
-			$phone = Security::phone( (string) get_user_meta( $user->ID, 'ngb_phone', true ) );
+			$phone = Security::phone( (string) get_user_meta( $user->ID, 'nca_phone', true ) );
 			if ( '' === $phone ) {
 				return;
 			}
@@ -73,7 +73,7 @@ final class Passwordless {
 			array(
 				'name'  => $user->first_name ?: $user->display_name,
 				'link'  => home_url( '/login/verify?token=' . rawurlencode( $issue['token'] ) ),
-				'title' => (string) get_user_meta( $user->ID, 'ngb_staff_title', true ),
+				'title' => (string) get_user_meta( $user->ID, 'nca_staff_title', true ),
 			)
 		);
 		self::log_row( $user->ID, 'email', $user->user_email, 'invite', 'Invite sent', $res );
@@ -121,12 +121,12 @@ final class Passwordless {
 	public static function verify_token( string $token ) {
 		global $wpdb;
 		if ( ! Security::hit( 'pl:verify:' . Security::ip(), 20, 15 * MINUTE_IN_SECONDS ) ) {
-			return new \WP_Error( 'ngb_locked', 'Too many attempts. Try again later.', array( 'status' => 429 ) );
+			return new \WP_Error( 'nca_locked', 'Too many attempts. Try again later.', array( 'status' => 429 ) );
 		}
 		$t   = Schema::t( 'login_tokens' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE token_hash=%s", Security::hash( $token ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( ! $row || $row['used_at'] || $row['expires_at'] < gmdate( 'Y-m-d H:i:s' ) ) {
-			return new \WP_Error( 'ngb_token', 'This link has expired. Ask for a new one.', array( 'status' => 410 ) );
+			return new \WP_Error( 'nca_token', 'This link has expired. Ask for a new one.', array( 'status' => 410 ) );
 		}
 		return self::consume( $row );
 	}
@@ -135,9 +135,9 @@ final class Passwordless {
 	public static function verify_code( string $identifier, string $code ) {
 		global $wpdb;
 		if ( ! Security::hit( 'pl:verify:' . Security::ip(), 20, 15 * MINUTE_IN_SECONDS ) ) {
-			return new \WP_Error( 'ngb_locked', 'Too many attempts. Try again later.', array( 'status' => 429 ) );
+			return new \WP_Error( 'nca_locked', 'Too many attempts. Try again later.', array( 'status' => 429 ) );
 		}
-		$fail = new \WP_Error( 'ngb_token', 'That code is wrong or has expired.', array( 'status' => 401 ) );
+		$fail = new \WP_Error( 'nca_token', 'That code is wrong or has expired.', array( 'status' => 401 ) );
 		$user = MemberService::find_by_identifier( $identifier );
 		if ( ! $user || ! preg_match( '/^\d{6}$/', $code ) ) {
 			return $fail;
@@ -162,11 +162,11 @@ final class Passwordless {
 		$t    = Schema::t( 'login_tokens' );
 		$used = $wpdb->query( $wpdb->prepare( "UPDATE $t SET used_at=%s WHERE id=%d AND used_at IS NULL", gmdate( 'Y-m-d H:i:s' ), $row['id'] ) ); // phpcs:ignore WordPress.DB
 		if ( ! $used ) {
-			return new \WP_Error( 'ngb_token', 'This link was already used. Ask for a new one.', array( 'status' => 410 ) );
+			return new \WP_Error( 'nca_token', 'This link was already used. Ask for a new one.', array( 'status' => 410 ) );
 		}
 		$user = get_userdata( (int) $row['user_id'] );
 		if ( ! $user || ! People::is_active( $user->ID ) ) {
-			return new \WP_Error( 'ngb_suspended', 'This account is suspended. Contact the club.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_suspended', 'This account is suspended. Contact the club.', array( 'status' => 403 ) );
 		}
 		$out           = Authenticator::finalize( $user, true );
 		$out['method'] = 'passwordless';

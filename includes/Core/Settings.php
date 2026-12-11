@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
 /** One option row, grouped keys, strict schema on save. Read through the object cache. */
 final class Settings {
-	const OPTION = 'ngb_settings';
+	const OPTION = 'nca_settings';
 
 	private static ?array $mem = null;
 
@@ -159,7 +159,7 @@ final class Settings {
 	public static function save_group( string $g, array $input ) {
 		$schema = self::schema();
 		if ( ! isset( $schema[ $g ] ) ) {
-			return new \WP_Error( 'ngb_group', 'Unknown settings group.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_group', 'Unknown settings group.', array( 'status' => 404 ) );
 		}
 		$current = self::group( $g );
 		$clean   = $current;
@@ -203,7 +203,7 @@ final class Settings {
 			$errors['close_time'] = 'Closing time must be after opening time.';
 		}
 		if ( $errors ) {
-			return new \WP_Error( 'ngb_invalid', 'Some settings need fixing.', array( 'status' => 422, 'fields' => $errors ) );
+			return new \WP_Error( 'nca_invalid', 'Some settings need fixing.', array( 'status' => 422, 'fields' => $errors ) );
 		}
 		$all        = self::all();
 		$all[ $g ]  = $clean;
@@ -239,7 +239,7 @@ final class Settings {
 			'allow_join'    => (bool) $a['rules']['allow_join'],
 			'passwordless'  => (bool) $a['security']['passwordless_enabled'],
 			'password'      => (bool) $a['security']['password_login_enabled'],
-			'sms_enabled'   => (bool) $a['notifications']['sms_enabled'] && \NGB\Notifications\Channels\SmsChannel::gateway()->configured(),
+			'sms_enabled'   => (bool) $a['notifications']['sms_enabled'] && \NCA\Notifications\Channels\SmsChannel::gateway()->configured(),
 			'email_enabled' => (bool) $a['notifications']['email_enabled'],
 		);
 	}

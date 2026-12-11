@@ -1,8 +1,8 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Core\Clock;
-use NGB\Domain\BookingService;
+use NCA\Core\Clock;
+use NCA\Domain\BookingService;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -13,7 +13,7 @@ final class SheetController extends BaseController {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get' ),
-				'permission_callback' => array( __CLASS__, 'can_book' ),
+				'permission_callback' => array( __CLASS__, 'can_view_sheet' ),
 				'args'                => array( 'date' => array( 'type' => 'string', 'validate_callback' => array( __CLASS__, 'date_ok' ) ) ),
 			)
 		);

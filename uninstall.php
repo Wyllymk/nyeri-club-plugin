@@ -1,17 +1,17 @@
 <?php
-// Data stays on uninstall by default. Define NGB_PURGE_ON_UNINSTALL as true in wp-config.php to remove everything.
+// Data stays on uninstall by default. Define NCA_PURGE_ON_UNINSTALL as true in wp-config.php to remove everything.
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-if ( ! defined( 'NGB_PURGE_ON_UNINSTALL' ) || true !== NGB_PURGE_ON_UNINSTALL ) {
+if ( ! defined( 'NCA_PURGE_ON_UNINSTALL' ) || true !== NCA_PURGE_ON_UNINSTALL ) {
 	return;
 }
 
 global $wpdb;
 $tables = array( 'bookings', 'booking_players', 'reciprocal_members', 'schedule_rules', 'blocks', 'reserved_slots', 'reserved_allowed', 'notifications', 'audit_log', 'login_tokens' );
 foreach ( $tables as $t ) {
-	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ngb_{$t}" ); // phpcs:ignore WordPress.DB
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}nca_{$t}" ); // phpcs:ignore WordPress.DB
 }
-delete_option( 'ngb_settings' );
-delete_option( 'ngb_db_version' );
-remove_role( 'club_member' );
-remove_role( 'golf_admin' );
+delete_option( 'nca_settings' );
+delete_option( 'nca_db_version' );
+remove_role( 'member' );
+remove_role( 'club_admin' );

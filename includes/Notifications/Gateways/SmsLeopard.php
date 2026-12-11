@@ -1,15 +1,15 @@
 <?php
-namespace NGB\Notifications\Gateways;
+namespace NCA\Notifications\Gateways;
 
-use NGB\Core\Secrets;
-use NGB\Core\Security;
+use NCA\Core\Secrets;
+use NCA\Core\Security;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * SMS Leopard. Docs: https://docs.smsleopard.com/
  * Basic auth with API key and secret. Keys come from Settings (stored encrypted)
- * or from NGB_SMSLEOPARD_KEY and NGB_SMSLEOPARD_SECRET in wp-config.php, which win.
+ * or from NCA_SMSLEOPARD_KEY and NCA_SMSLEOPARD_SECRET in wp-config.php, which win.
  * Statuses are the provider's own. Nothing here guesses.
  */
 final class SmsLeopard implements GatewayInterface {
@@ -18,11 +18,11 @@ final class SmsLeopard implements GatewayInterface {
 	const REJECT = array( 'invalid_phone', 'invalid_number', 'failed', 'rejected', 'rejectd', 'error', 'invalid', 'blocked' );
 
 	private function key(): string {
-		return defined( 'NGB_SMSLEOPARD_KEY' ) && NGB_SMSLEOPARD_KEY ? (string) NGB_SMSLEOPARD_KEY : Secrets::get( 'sms_key' );
+		return defined( 'NCA_SMSLEOPARD_KEY' ) && NCA_SMSLEOPARD_KEY ? (string) NCA_SMSLEOPARD_KEY : Secrets::get( 'sms_key' );
 	}
 
 	private function secret(): string {
-		return defined( 'NGB_SMSLEOPARD_SECRET' ) && NGB_SMSLEOPARD_SECRET ? (string) NGB_SMSLEOPARD_SECRET : Secrets::get( 'sms_secret' );
+		return defined( 'NCA_SMSLEOPARD_SECRET' ) && NCA_SMSLEOPARD_SECRET ? (string) NCA_SMSLEOPARD_SECRET : Secrets::get( 'sms_secret' );
 	}
 
 	public function configured(): bool {
@@ -84,7 +84,7 @@ final class SmsLeopard implements GatewayInterface {
 			return array();
 		}
 		return array(
-			'status_url'    => add_query_arg( 'k', self::token(), rest_url( 'nyeri-golf/v1/sms/callback' ) ),
+			'status_url'    => add_query_arg( 'k', self::token(), rest_url( 'nyeri-club/v1/sms/callback' ) ),
 			'status_secret' => substr( Security::hash( 'sms-secret' ), 0, 32 ),
 		);
 	}

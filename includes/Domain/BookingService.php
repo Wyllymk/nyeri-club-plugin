@@ -1,13 +1,13 @@
 <?php
-namespace NGB\Domain;
+namespace NCA\Domain;
 
-use NGB\Audit\Logger;
-use NGB\Core\Cache;
-use NGB\Core\Clock;
-use NGB\Core\Roles;
-use NGB\Core\Settings;
-use NGB\Database\Schema;
-use NGB\Notifications\Dispatcher;
+use NCA\Audit\Logger;
+use NCA\Core\Cache;
+use NCA\Core\Clock;
+use NCA\Core\Roles;
+use NCA\Core\Settings;
+use NCA\Database\Schema;
+use NCA\Notifications\Dispatcher;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -306,13 +306,13 @@ final class BookingService {
 	}
 
 	private static function lock_name( string $date, string $time ): string {
-		return 'ngb:' . DB_NAME . ':' . $date . ' ' . $time;
+		return 'nca:' . DB_NAME . ':' . $date . ' ' . $time;
 	}
 
 	/** Checks and cleans the player list. */
 	private static function normalize( $raw, \WP_User $actor, string $date ) {
 		if ( ! is_array( $raw ) || ! $raw ) {
-			return new \WP_Error( 'ngb_players', 'Add at least one player.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_players', 'Add at least one player.', array( 'status' => 422 ) );
 		}
 		$staff = Roles::is_staff( $actor );
 		$out   = array();
@@ -321,24 +321,24 @@ final class BookingService {
 			$type = isset( $p['type'] ) && 'reciprocal' === $p['type'] ? 'reciprocal' : 'member';
 			$id   = isset( $p['id'] ) ? (int) $p['id'] : 0;
 			if ( $id < 1 ) {
-				return new \WP_Error( 'ngb_players', 'One of the players is not valid.', array( 'status' => 422 ) );
+				return new \WP_Error( 'nca_players', 'One of the players is not valid.', array( 'status' => 422 ) );
 			}
 			if ( 'reciprocal' === $type ) {
 				if ( ! $staff ) {
-					return new \WP_Error( 'ngb_forbidden', 'Only staff add reciprocal members.', array( 'status' => 403 ) );
+					return new \WP_Error( 'nca_forbidden', 'Only staff add reciprocal members.', array( 'status' => 403 ) );
 				}
 				$r = People::reciprocal( $id );
 				if ( ! $r || 'active' !== $r['status'] ) {
-					return new \WP_Error( 'ngb_players', 'That reciprocal member is not active.', array( 'status' => 422 ) );
+					return new \WP_Error( 'nca_players', 'That reciprocal member is not active.', array( 'status' => 422 ) );
 				}
 				if ( ( $r['valid_from'] && $date < $r['valid_from'] ) || ( $r['valid_to'] && $date > $r['valid_to'] ) ) {
-					return new \WP_Error( 'ngb_players', $r['name'] . ' is not valid on this date.', array( 'status' => 422 ) );
+					return new \WP_Error( 'nca_players', $r['name'] . ' is not valid on this date.', array( 'status' => 422 ) );
 				}
 				$item = array( 'type' => 'reciprocal', 'id' => $id, 'notify' => ! empty( $p['notify'] ) ? 1 : 0, 'name' => $r['name'] );
 			} else {
 				$u = get_userdata( $id );
-				if ( ! $u || ! $u->has_cap( 'ngb_book' ) || ! People::is_active( $id ) ) {
-					return new \WP_Error( 'ngb_players', 'One of the members is not active.', array( 'status' => 422 ) );
+				if ( ! $u || ! $u->has_cap( 'nca_book' ) || ! People::is_active( $id ) ) {
+					return new \WP_Error( 'nca_players', 'One of the members is not active.', array( 'status' => 422 ) );
 				}
 				$item = array( 'type' => 'member', 'id' => $id, 'notify' => 1, 'name' => trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name );
 			}
@@ -350,10 +350,10 @@ final class BookingService {
 			$out[]      = $item;
 		}
 		if ( count( $out ) > self::CAP ) {
-			return new \WP_Error( 'ngb_players', 'A flight holds up to ' . self::CAP . ' players.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_players', 'A flight holds up to ' . self::CAP . ' players.', array( 'status' => 422 ) );
 		}
 		if ( ! $staff && ! isset( $seen[ 'member:' . $actor->ID ] ) ) {
-			return new \WP_Error( 'ngb_players', 'Include yourself in the flight.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_players', 'Include yourself in the flight.', array( 'status' => 422 ) );
 		}
 		return $out;
 	}
@@ -365,11 +365,11 @@ final class BookingService {
 			? $now->modify( '-' . (int) Settings::get( 'rules.walkin_grace_min', 60 ) . ' minutes' )
 			: $now->modify( '+' . (int) Settings::get( 'rules.same_day_cutoff_min', 10 ) . ' minutes' );
 		if ( Clock::at( $date, $time ) <= $limit ) {
-			return new \WP_Error( 'ngb_past', 'That time has passed. Pick a later slot.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_past', 'That time has passed. Pick a later slot.', array( 'status' => 422 ) );
 		}
 		$adv = (int) Settings::get( 'rules.advance_days', 7 );
 		if ( ! $staff && $date > gmdate( 'Y-m-d', strtotime( $today . ' +' . $adv . ' days' ) ) ) {
-			return new \WP_Error( 'ngb_window', 'Booking opens ' . $adv . ' days ahead.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_window', 'Booking opens ' . $adv . ' days ahead.', array( 'status' => 422 ) );
 		}
 		return true;
 	}
@@ -411,22 +411,22 @@ final class BookingService {
 	}
 
 	private static function daily_error( string $name, string $date, bool $staff ): \WP_Error {
-		return new \WP_Error( 'ngb_daily_limit', $name . ' already has a slot on ' . Clock::day_label( $date ) . '. The club allows one slot per day.', array( 'status' => 409, 'can_override' => $staff ) );
+		return new \WP_Error( 'nca_daily_limit', $name . ' already has a slot on ' . Clock::day_label( $date ) . '. The club allows one slot per day.', array( 'status' => 409, 'can_override' => $staff ) );
 	}
 
 	/** Staff only. An empty note clears it. */
 	public static function set_note( int $id, $note, \WP_User $actor ) {
 		global $wpdb;
 		if ( ! Roles::is_staff( $actor ) ) {
-			return new \WP_Error( 'ngb_forbidden', 'Only staff add notes.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_forbidden', 'Only staff add notes.', array( 'status' => 403 ) );
 		}
 		$note = trim( sanitize_textarea_field( (string) $note ) );
 		if ( mb_strlen( $note ) > 200 ) {
-			return new \WP_Error( 'ngb_note', 'Keep the note under 200 characters.', array( 'status' => 422, 'fields' => array( 'note' => 'Keep the note under 200 characters.' ) ) );
+			return new \WP_Error( 'nca_note', 'Keep the note under 200 characters.', array( 'status' => 422, 'fields' => array( 'note' => 'Keep the note under 200 characters.' ) ) );
 		}
 		$bk = self::load( $id );
 		if ( ! $bk || 'booked' !== $bk['status'] ) {
-			return new \WP_Error( 'ngb_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
 		}
 		if ( (string) $bk['notes'] === $note ) {
 			return array( 'note' => $note );
@@ -446,20 +446,20 @@ final class BookingService {
 
 		$occ = self::occupancy( $date, $time );
 		if ( count( $players ) > self::CAP - $occ['count'] ) {
-			return new \WP_Error( 'ngb_full', 'Not enough free spots at ' . Clock::label( $time ) . '.', array( 'status' => 409 ) );
+			return new \WP_Error( 'nca_full', 'Not enough free spots at ' . Clock::label( $time ) . '.', array( 'status' => 409 ) );
 		}
 		foreach ( $players as $p ) {
 			if ( in_array( self::key( $p ), $occ['keys'], true ) ) {
-				return new \WP_Error( 'ngb_dup', $p['name'] . ' is already booked at ' . Clock::label( $time ) . '.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_dup', $p['name'] . ' is already booked at ' . Clock::label( $time ) . '.', array( 'status' => 409 ) );
 			}
 		}
 		$blk = SlotGenerator::block_for( $date, $time );
 		if ( $blk ) {
-			return new \WP_Error( 'ngb_blocked', 'That time is blocked: ' . $blk['reason'] . '.', array( 'status' => 409 ) );
+			return new \WP_Error( 'nca_blocked', 'That time is blocked: ' . $blk['reason'] . '.', array( 'status' => 409 ) );
 		}
 		$rv = ReservedService::match( $date, $time );
 		if ( $rv && ! ReservedService::allows( $rv, $actor ) ) {
-			return new \WP_Error( 'ngb_reserved', '' !== $rv['label'] ? 'That slot is reserved for ' . $rv['label'] . '.' : 'That slot is reserved.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_reserved', '' !== $rv['label'] ? 'That slot is reserved for ' . $rv['label'] . '.' : 'That slot is reserved.', array( 'status' => 403 ) );
 		}
 
 		$row = null;
@@ -472,7 +472,7 @@ final class BookingService {
 		$now = current_time( 'mysql' );
 		if ( $row ) {
 			if ( ! $staff && ( (int) $row['flight_closed'] || ! Settings::get( 'rules.allow_join', true ) ) ) {
-				return new \WP_Error( 'ngb_closed', 'That flight is closed to new players.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_closed', 'That flight is closed to new players.', array( 'status' => 409 ) );
 			}
 			$bid    = (int) $row['id'];
 			$joined = true;
@@ -493,7 +493,7 @@ final class BookingService {
 				)
 			);
 			if ( ! $ok ) {
-				return new \WP_Error( 'ngb_db', 'Could not save the booking. Try again.', array( 'status' => 500 ) );
+				return new \WP_Error( 'nca_db', 'Could not save the booking. Try again.', array( 'status' => 500 ) );
 			}
 			$bid    = (int) $wpdb->insert_id;
 			$joined = false;
@@ -529,7 +529,7 @@ final class BookingService {
 			if ( ! (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $p WHERE booking_id=%d", $bid ) ) ) { // phpcs:ignore WordPress.DB
 				$wpdb->update( $b, array( 'status' => 'cancelled', 'updated_at' => current_time( 'mysql' ) ), array( 'id' => $bid ) );
 			}
-			\NGB\Notifications\Queue::cancel_pending( (int) $bid, array( array( 'type' => $type, 'id' => $id ) ) );
+			\NCA\Notifications\Queue::cancel_pending( (int) $bid, array( array( 'type' => $type, 'id' => $id ) ) );
 		}
 		self::touch_cache();
 	}
@@ -543,10 +543,10 @@ final class BookingService {
 		$staff = Roles::is_staff( $actor );
 
 		if ( ! Clock::valid_date( $date ) || ! Clock::valid_time( $time ) ) {
-			return new \WP_Error( 'ngb_input', 'Pick a valid date and time.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_input', 'Pick a valid date and time.', array( 'status' => 422 ) );
 		}
 		if ( ! SlotGenerator::has( $date, $time ) ) {
-			return new \WP_Error( 'ngb_slot', 'That time is not on the tee sheet.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_slot', 'That time is not on the tee sheet.', array( 'status' => 422 ) );
 		}
 		$players = self::normalize( $a['players'] ?? array(), $actor, $date );
 		if ( is_wp_error( $players ) ) {
@@ -558,13 +558,13 @@ final class BookingService {
 		}
 		$note = $staff ? trim( sanitize_textarea_field( (string) ( $a['note'] ?? '' ) ) ) : '';
 		if ( mb_strlen( $note ) > 200 ) {
-			return new \WP_Error( 'ngb_note', 'Keep the note under 200 characters.', array( 'status' => 422, 'fields' => array( 'note' => 'Keep the note under 200 characters.' ) ) );
+			return new \WP_Error( 'nca_note', 'Keep the note under 200 characters.', array( 'status' => 422, 'fields' => array( 'note' => 'Keep the note under 200 characters.' ) ) );
 		}
 		if ( ! ( $staff && ! empty( $a['override_limit'] ) ) && ( $who = self::daily_conflict( $players, $date ) ) ) {
 			return self::daily_error( $who, $date, $staff );
 		}
 		if ( ! $staff && self::active_count( $actor->ID ) >= (int) Settings::get( 'rules.max_active_bookings', 3 ) ) {
-			return new \WP_Error( 'ngb_limit', 'You have reached the limit of upcoming bookings. Cancel one to book another.', array( 'status' => 409 ) );
+			return new \WP_Error( 'nca_limit', 'You have reached the limit of upcoming bookings. Cancel one to book another.', array( 'status' => 409 ) );
 		}
 
 		$nine      = ( $a['nine'] ?? 'front' ) === 'back' ? 'back' : 'front';
@@ -585,7 +585,7 @@ final class BookingService {
 			$names[] = self::lock_name( $date, $back_time );
 		}
 		if ( ! self::lock( $names ) ) {
-			return new \WP_Error( 'ngb_busy', 'The sheet is busy. Try again in a moment.', array( 'status' => 503 ) );
+			return new \WP_Error( 'nca_busy', 'The sheet is busy. Try again in a moment.', array( 'status' => 503 ) );
 		}
 
 		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB
@@ -602,7 +602,7 @@ final class BookingService {
 				$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB
 				self::unlock();
 				return new \WP_Error(
-					'ngb_back9_conflict',
+					'nca_back9_conflict',
 					'The back 9 slot at ' . Clock::label( $back_time ) . ' is not free. ' . $back->get_error_message(),
 					array(
 						'status'      => 409,
@@ -642,7 +642,7 @@ final class BookingService {
 		global $wpdb;
 		$bk = self::load( $id );
 		if ( ! $bk || 'booked' !== $bk['status'] ) {
-			return new \WP_Error( 'ngb_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
 		}
 		$staff = Roles::is_staff( $actor );
 		$mine  = false;
@@ -652,12 +652,12 @@ final class BookingService {
 			}
 		}
 		if ( ! $staff && ! $mine ) {
-			return new \WP_Error( 'ngb_forbidden', 'You cannot change this booking.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_forbidden', 'You cannot change this booking.', array( 'status' => 403 ) );
 		}
 		if ( ! $staff ) {
 			$hours = (int) Settings::get( 'rules.cancel_cutoff_hours', 2 );
 			if ( Clock::at( $bk['booking_date'], $bk['start_time'] ) <= Clock::now()->modify( '+' . $hours . ' hours' ) ) {
-				return new \WP_Error( 'ngb_cutoff', 'Cancellations close ' . $hours . ' hours before tee off. Call the club.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_cutoff', 'Cancellations close ' . $hours . ' hours before tee off. Call the club.', array( 'status' => 409 ) );
 			}
 		}
 
@@ -691,24 +691,24 @@ final class BookingService {
 		global $wpdb;
 		$bk = self::load( $id );
 		if ( ! $bk || 'booked' !== $bk['status'] ) {
-			return new \WP_Error( 'ngb_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
 		}
 		if ( null !== $bk['linked_booking_id'] ) {
-			return new \WP_Error( 'ngb_linked', 'Move the front 9 booking. The back 9 follows it.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_linked', 'Move the front 9 booking. The back 9 follows it.', array( 'status' => 422 ) );
 		}
 		$staff = Roles::is_staff( $actor );
 		if ( ! $staff ) {
 			$sole = 1 === count( $bk['players'] ) && 'member' === $bk['players'][0]['player_type'] && (int) $bk['players'][0]['member_user_id'] === $actor->ID;
 			if ( ! $sole ) {
-				return new \WP_Error( 'ngb_forbidden', 'Ask the club to move a shared flight.', array( 'status' => 403 ) );
+				return new \WP_Error( 'nca_forbidden', 'Ask the club to move a shared flight.', array( 'status' => 403 ) );
 			}
 			$hours = (int) Settings::get( 'rules.cancel_cutoff_hours', 2 );
 			if ( Clock::at( $bk['booking_date'], $bk['start_time'] ) <= Clock::now()->modify( '+' . $hours . ' hours' ) ) {
-				return new \WP_Error( 'ngb_cutoff', 'Changes close ' . $hours . ' hours before tee off. Call the club.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_cutoff', 'Changes close ' . $hours . ' hours before tee off. Call the club.', array( 'status' => 409 ) );
 			}
 		}
 		if ( ! Clock::valid_date( $date ) || ! Clock::valid_time( $time ) || ! SlotGenerator::has( $date, $time ) ) {
-			return new \WP_Error( 'ngb_slot', 'That time is not on the tee sheet.', array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_slot', 'That time is not on the tee sheet.', array( 'status' => 422 ) );
 		}
 		$w = self::check_window( $date, $time, $staff );
 		if ( is_wp_error( $w ) ) {
@@ -730,18 +730,18 @@ final class BookingService {
 		$count    = count( $bk['players'] );
 		$blk      = SlotGenerator::block_for( $date, $time );
 		if ( $blk ) {
-			return new \WP_Error( 'ngb_blocked', 'That time is blocked: ' . $blk['reason'] . '.', array( 'status' => 409 ) );
+			return new \WP_Error( 'nca_blocked', 'That time is blocked: ' . $blk['reason'] . '.', array( 'status' => 409 ) );
 		}
 		$rv = ReservedService::match( $date, $time );
 		if ( $rv && ! ReservedService::allows( $rv, $actor ) ) {
-			return new \WP_Error( 'ngb_reserved', '' !== $rv['label'] ? 'That slot is reserved for ' . $rv['label'] . '.' : 'That slot is reserved.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_reserved', '' !== $rv['label'] ? 'That slot is reserved for ' . $rv['label'] . '.' : 'That slot is reserved.', array( 'status' => 403 ) );
 		}
 
 		$back_time = null;
 		if ( $bk['children'] ) {
 			$back_time = Back9Service::target( $date, $time );
 			if ( null === $back_time ) {
-				return new \WP_Error( 'ngb_back9_conflict', 'The back 9 would start after closing. Pick an earlier time.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_back9_conflict', 'The back 9 would start after closing. Pick an earlier time.', array( 'status' => 409 ) );
 			}
 		}
 		$names = array( self::lock_name( $date, $time ) );
@@ -749,7 +749,7 @@ final class BookingService {
 			$names[] = self::lock_name( $date, $back_time );
 		}
 		if ( ! self::lock( $names ) ) {
-			return new \WP_Error( 'ngb_busy', 'The sheet is busy. Try again in a moment.', array( 'status' => 503 ) );
+			return new \WP_Error( 'nca_busy', 'The sheet is busy. Try again in a moment.', array( 'status' => 503 ) );
 		}
 
 		$keys = array();
@@ -769,7 +769,7 @@ final class BookingService {
 				);
 			}
 			if ( $count > BookingService::CAP - ( $occ['count'] - $own ) ) {
-				return new \WP_Error( 'ngb_full', 'Not enough free spots at ' . Clock::label( $t ) . '.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_full', 'Not enough free spots at ' . Clock::label( $t ) . '.', array( 'status' => 409 ) );
 			}
 			return true;
 		};
@@ -786,7 +786,7 @@ final class BookingService {
 			if ( is_wp_error( $c2 ) ) {
 				$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB
 				self::unlock();
-				return new \WP_Error( 'ngb_back9_conflict', 'The back 9 slot at ' . Clock::label( $back_time ) . ' is not free.', array( 'status' => 409, 'suggestions' => Back9Service::suggestions( $date, $back_time, $count ) ) );
+				return new \WP_Error( 'nca_back9_conflict', 'The back 9 slot at ' . Clock::label( $back_time ) . ' is not free.', array( 'status' => 409, 'suggestions' => Back9Service::suggestions( $date, $back_time, $count ) ) );
 			}
 		}
 		$b   = Schema::t( 'bookings' );
@@ -808,11 +808,11 @@ final class BookingService {
 	public static function replace_players( int $id, array $raw, \WP_User $actor, bool $override = false ) {
 		global $wpdb;
 		if ( ! Roles::is_staff( $actor ) ) {
-			return new \WP_Error( 'ngb_forbidden', 'Only staff edit flights.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_forbidden', 'Only staff edit flights.', array( 'status' => 403 ) );
 		}
 		$bk = self::load( $id );
 		if ( ! $bk || 'booked' !== $bk['status'] ) {
-			return new \WP_Error( 'ngb_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'That booking no longer exists.', array( 'status' => 404 ) );
 		}
 		$players = self::normalize( $raw, $actor, $bk['booking_date'] );
 		if ( is_wp_error( $players ) ) {
@@ -842,7 +842,7 @@ final class BookingService {
 			$names[] = self::lock_name( $date, $r['time'] );
 		}
 		if ( ! self::lock( $names ) ) {
-			return new \WP_Error( 'ngb_busy', 'The sheet is busy. Try again in a moment.', array( 'status' => 503 ) );
+			return new \WP_Error( 'nca_busy', 'The sheet is busy. Try again in a moment.', array( 'status' => 503 ) );
 		}
 		$pl = Schema::t( 'booking_players' );
 		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB
@@ -851,13 +851,13 @@ final class BookingService {
 			if ( count( $players ) > self::CAP - $occ['count'] ) {
 				$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB
 				self::unlock();
-				return new \WP_Error( 'ngb_full', 'Not enough free spots at ' . Clock::label( $r['time'] ) . '.', array( 'status' => 409 ) );
+				return new \WP_Error( 'nca_full', 'Not enough free spots at ' . Clock::label( $r['time'] ) . '.', array( 'status' => 409 ) );
 			}
 			foreach ( $players as $p ) {
 				if ( in_array( self::key( $p ), $occ['keys'], true ) ) {
 					$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB
 					self::unlock();
-					return new \WP_Error( 'ngb_dup', $p['name'] . ' is already booked at ' . Clock::label( $r['time'] ) . '.', array( 'status' => 409 ) );
+					return new \WP_Error( 'nca_dup', $p['name'] . ' is already booked at ' . Clock::label( $r['time'] ) . '.', array( 'status' => 409 ) );
 				}
 			}
 		}

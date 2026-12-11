@@ -1,15 +1,15 @@
 <?php
-namespace NGB\Notifications\Channels;
+namespace NCA\Notifications\Channels;
 
-use NGB\Core\Settings;
-use NGB\Notifications\Gateways\GatewayInterface;
-use NGB\Notifications\Gateways\SmsLeopard;
+use NCA\Core\Settings;
+use NCA\Notifications\Gateways\GatewayInterface;
+use NCA\Notifications\Gateways\SmsLeopard;
 
 defined( 'ABSPATH' ) || exit;
 
 final class SmsChannel {
 	public static function gateway(): GatewayInterface {
-		return apply_filters( 'ngb_sms_gateway', new SmsLeopard() );
+		return apply_filters( 'nca_sms_gateway', new SmsLeopard() );
 	}
 
 	private static function sender(): string {

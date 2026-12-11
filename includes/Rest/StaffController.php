@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Auth\Passwordless;
-use NGB\Core\Roles;
-use NGB\Domain\MemberService;
-use NGB\Domain\People;
+use NCA\Audit\Logger;
+use NCA\Auth\Passwordless;
+use NCA\Core\Roles;
+use NCA\Domain\MemberService;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +35,7 @@ final class StaffController extends BaseController {
 	public function get( \WP_REST_Request $r ) {
 		$u = get_userdata( (int) $r['id'] );
 		if ( ! $u || ! Roles::is_staff( $u ) ) {
-			return $this->fail( 'ngb_missing', 'Staff member not found.', 404 );
+			return $this->fail( 'nca_missing', 'Staff member not found.', 404 );
 		}
 		return $this->out( People::user_payload( $u ) );
 	}
@@ -51,7 +51,7 @@ final class StaffController extends BaseController {
 	public function invite( \WP_REST_Request $r ) {
 		$u = get_userdata( (int) $r['id'] );
 		if ( ! $u || ! in_array( Roles::STAFF, (array) $u->roles, true ) ) {
-			return $this->fail( 'ngb_missing', 'Staff member not found.', 404 );
+			return $this->fail( 'nca_missing', 'Staff member not found.', 404 );
 		}
 		Passwordless::send_invite( $u, 'staff' );
 		Logger::log( 'staff.invited', 'user', $u->ID, 'Sent sign in invite to ' . $u->display_name );

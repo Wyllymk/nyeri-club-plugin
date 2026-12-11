@@ -1,5 +1,5 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,7 +15,7 @@ final class Updater {
 	const REPO  = 'Wyllymk/nyeri-club-plugin';
 	const SLUG  = 'nyeri-club-plugin';
 	const ASSET = 'nyeri-club-plugin.zip';
-	const CACHE = 'ngb_release_plugin';
+	const CACHE = 'nca_release_plugin';
 
 	public static function init(): void {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check' ) );
@@ -24,18 +24,18 @@ final class Updater {
 	}
 
 	public static function repo(): string {
-		return defined( 'NGB_GITHUB_REPO' ) && NGB_GITHUB_REPO ? (string) NGB_GITHUB_REPO : self::REPO;
+		return defined( 'NCA_GITHUB_REPO' ) && NCA_GITHUB_REPO ? (string) NCA_GITHUB_REPO : self::REPO;
 	}
 
 	public static function token(): string {
-		return defined( 'NGB_GITHUB_TOKEN' ) ? (string) NGB_GITHUB_TOKEN : '';
+		return defined( 'NCA_GITHUB_TOKEN' ) ? (string) NCA_GITHUB_TOKEN : '';
 	}
 
 	/** Headers for every GitHub call. */
 	public static function headers( bool $asset = false ): array {
 		$h = array(
 			'Accept'     => $asset ? 'application/octet-stream' : 'application/vnd.github+json',
-			'User-Agent' => 'nyeri-club-plugin/' . NGB_VERSION,
+			'User-Agent' => 'nyeri-club-plugin/' . NCA_VERSION,
 		);
 		$t = self::token();
 		if ( '' !== $t ) {
@@ -83,13 +83,13 @@ final class Updater {
 
 	/** Signed key for the download link, so only this site can ask for the zip. */
 	public static function key( string $kind, string $version ): string {
-		return wp_hash( 'ngb-upgrade|' . $kind . '|' . $version );
+		return wp_hash( 'nca-upgrade|' . $kind . '|' . $version );
 	}
 
 	public static function package_url( string $version ): string {
 		return add_query_arg(
 			array(
-				'ngb_update' => 'plugin',
+				'nca_update' => 'plugin',
 				'v'          => rawurlencode( $version ),
 				'key'        => self::key( 'plugin', $version ),
 			),
@@ -103,10 +103,10 @@ final class Updater {
 			return $transient;
 		}
 		$rel = self::release();
-		if ( ! $rel || empty( $rel['asset'] ) || ! version_compare( NGB_VERSION, $rel['version'], '<' ) ) {
+		if ( ! $rel || empty( $rel['asset'] ) || ! version_compare( NCA_VERSION, $rel['version'], '<' ) ) {
 			return $transient;
 		}
-		$file                          = plugin_basename( NGB_FILE );
+		$file                          = plugin_basename( NCA_FILE );
 		$transient->response[ $file ] = (object) array(
 			'slug'         => self::SLUG,
 			'plugin'       => $file,
@@ -149,8 +149,8 @@ final class Updater {
 
 	/** Shows the version and the releases link on the Plugins screen. */
 	public static function row_meta( array $meta, string $file ): array {
-		if ( plugin_basename( NGB_FILE ) === $file ) {
-			$meta[] = 'Version ' . NGB_VERSION;
+		if ( plugin_basename( NCA_FILE ) === $file ) {
+			$meta[] = 'Version ' . NCA_VERSION;
 			$meta[] = '<a href="https://github.com/' . self::repo() . '/releases">Releases</a>';
 		}
 		return $meta;

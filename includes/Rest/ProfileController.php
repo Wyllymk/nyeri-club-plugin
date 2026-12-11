@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Audit\Logger;
-use NGB\Core\Security;
-use NGB\Core\Uploads;
-use NGB\Domain\MemberService;
-use NGB\Domain\People;
+use NCA\Audit\Logger;
+use NCA\Core\Security;
+use NCA\Core\Uploads;
+use NCA\Domain\MemberService;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -61,9 +61,9 @@ final class ProfileController extends BaseController {
 			if ( '' !== $raw && '' === $n ) {
 				$errors['phone'] = 'Use a Kenyan number like 0712 345 678.';
 			} else {
-				$old = (string) get_user_meta( $u->ID, 'ngb_phone', true );
+				$old = (string) get_user_meta( $u->ID, 'nca_phone', true );
 				if ( $old !== $n ) {
-					update_user_meta( $u->ID, 'ngb_phone', $n );
+					update_user_meta( $u->ID, 'nca_phone', $n );
 					Logger::log( 'profile.phone', 'user', $u->ID, 'Changed phone number', null, null );
 				}
 			}
@@ -75,9 +75,9 @@ final class ProfileController extends BaseController {
 		}
 		if ( ! empty( $b['new_password'] ) ) {
 			$new  = (string) $b['new_password'];
-			$knew = (bool) get_user_meta( $u->ID, 'ngb_pw_set', true );
+			$knew = (bool) get_user_meta( $u->ID, 'nca_pw_set', true );
 			if ( ! Security::hit( 'pw-change:' . $u->ID, 8, HOUR_IN_SECONDS ) ) {
-				return $this->fail( 'ngb_limit', 'Too many attempts. Try again in an hour.', 429 );
+				return $this->fail( 'nca_limit', 'Too many attempts. Try again in an hour.', 429 );
 			}
 			if ( $knew && ! wp_check_password( (string) ( $b['current_password'] ?? '' ), $u->user_pass, $u->ID ) ) {
 				$errors['current_password'] = 'Your current password is not right.';
@@ -87,13 +87,14 @@ final class ProfileController extends BaseController {
 				$errors['confirm_password'] = 'The two passwords do not match.';
 			} else {
 				wp_set_password( $new, $u->ID );
-				update_user_meta( $u->ID, 'ngb_pw_set', 1 );
+				\NCA\Auth\AppTokens::revoke_all( $u->ID );
+				update_user_meta( $u->ID, 'nca_pw_set', 1 );
 				wp_set_auth_cookie( $u->ID, true, is_ssl() );
 				Logger::log( 'profile.password', 'user', $u->ID, $knew ? 'Changed password' : 'Set a password' );
 			}
 		}
 		if ( $errors ) {
-			return $this->fail( 'ngb_invalid', 'Some details need fixing.', 422, array( 'fields' => $errors ) );
+			return $this->fail( 'nca_invalid', 'Some details need fixing.', 422, array( 'fields' => $errors ) );
 		}
 		return $this->out( People::user_payload( get_userdata( $u->ID ) ) );
 	}
@@ -118,18 +119,18 @@ final class ProfileController extends BaseController {
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
-		$old = (int) get_user_meta( get_current_user_id(), 'ngb_avatar', true );
-		update_user_meta( get_current_user_id(), 'ngb_avatar', $id );
+		$old = (int) get_user_meta( get_current_user_id(), 'nca_avatar', true );
+		update_user_meta( get_current_user_id(), 'nca_avatar', $id );
 		if ( $old ) {
 			wp_delete_attachment( $old, true );
 		}
 		Logger::log( 'profile.avatar', 'user', get_current_user_id(), 'Changed profile picture' );
-		return $this->out( array( 'avatar' => \NGB\Core\Branding::avatar_url( get_current_user_id() ) ) );
+		return $this->out( array( 'avatar' => \NCA\Core\Branding::avatar_url( get_current_user_id() ) ) );
 	}
 
 	public function drop_avatar() {
-		$old = (int) get_user_meta( get_current_user_id(), 'ngb_avatar', true );
-		delete_user_meta( get_current_user_id(), 'ngb_avatar' );
+		$old = (int) get_user_meta( get_current_user_id(), 'nca_avatar', true );
+		delete_user_meta( get_current_user_id(), 'nca_avatar' );
 		if ( $old ) {
 			wp_delete_attachment( $old, true );
 		}

@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Rest;
+namespace NCA\Rest;
 
-use NGB\Auth\Authenticator;
-use NGB\Auth\Passwordless;
-use NGB\Core\Security;
-use NGB\Core\Settings;
-use NGB\Core\Turnstile;
+use NCA\Auth\Authenticator;
+use NCA\Auth\Passwordless;
+use NCA\Core\Security;
+use NCA\Core\Settings;
+use NCA\Core\Turnstile;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +35,7 @@ final class AuthController extends BaseController {
 	/** Always answers the same way so nobody learns which accounts exist. */
 	public function link( \WP_REST_Request $r ) {
 		if ( ! Settings::get( 'security.passwordless_enabled', true ) ) {
-			return $this->fail( 'ngb_off', 'Sign in links are switched off. Use your password.', 403 );
+			return $this->fail( 'nca_off', 'Sign in links are switched off. Use your password.', 403 );
 		}
 		$b = $this->body( $r );
 		$c = Turnstile::check( (string) ( $b['cf_token'] ?? '' ) );
@@ -65,7 +65,7 @@ final class AuthController extends BaseController {
 		$b   = $this->body( $r );
 		$tok = (string) ( $b['token'] ?? '' );
 		if ( ! preg_match( '/^[A-Za-z0-9_\-]{20,80}$/', $tok ) ) {
-			return $this->fail( 'ngb_token', 'This link is not valid.', 400 );
+			return $this->fail( 'nca_token', 'This link is not valid.', 400 );
 		}
 		return $this->out( Passwordless::verify_token( $tok ) );
 	}

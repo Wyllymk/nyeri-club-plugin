@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Auth;
+namespace NCA\Auth;
 
-use NGB\Core\Roles;
-use NGB\Core\Security;
-use NGB\Core\Settings;
-use NGB\Domain\MemberService;
-use NGB\Domain\People;
+use NCA\Core\Roles;
+use NCA\Core\Security;
+use NCA\Core\Settings;
+use NCA\Domain\MemberService;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -13,8 +13,17 @@ final class Authenticator {
 	const GENERIC = 'Check your details and try again.';
 
 	public static function password_login( string $identifier, string $password, bool $remember ) {
+		$user = self::check( $identifier, $password );
+		if ( is_wp_error( $user ) ) {
+			return $user;
+		}
+		return self::finalize( $user, $remember );
+	}
+
+	/** Checks a password and returns the user. Sets no cookie, so the phone app can use it. */
+	public static function check( string $identifier, string $password ) {
 		if ( ! Settings::get( 'security.password_login_enabled', true ) ) {
-			return new \WP_Error( 'ngb_off', 'Password sign in is switched off. Use a sign in link.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_off', 'Password sign in is switched off. Use a sign in link.', array( 'status' => 403 ) );
 		}
 		$max  = (int) Settings::get( 'security.lockout_attempts', 5 );
 		$mins = (int) Settings::get( 'security.lockout_minutes', 15 );
@@ -31,18 +40,18 @@ final class Authenticator {
 			Security::hit( $ipk, 40, 900 );
 			Security::hit( $idk, $max, $mins * 60 );
 			do_action( 'wp_login_failed', $identifier );
-			return new \WP_Error( 'ngb_auth', self::GENERIC, array( 'status' => 401 ) );
+			return new \WP_Error( 'nca_auth', self::GENERIC, array( 'status' => 401 ) );
 		}
 		if ( ! People::is_active( $user->ID ) ) {
-			return new \WP_Error( 'ngb_suspended', 'This account is suspended. Contact the club.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_suspended', 'This account is suspended. Contact the club.', array( 'status' => 403 ) );
 		}
 		Security::clear( $idk );
-		return self::finalize( $user, $remember );
+		return $user;
 	}
 
 	private static function locked( int $mins ) {
-		\NGB\Audit\Logger::log( 'auth.locked', 'user', null, 'Sign in blocked after too many attempts', null, null, 0 );
-		return new \WP_Error( 'ngb_locked', 'Too many attempts. Try again in ' . $mins . ' minutes or use a sign in link.', array( 'status' => 429 ) );
+		\NCA\Audit\Logger::log( 'auth.locked', 'user', null, 'Sign in blocked after too many attempts', null, null, 0 );
+		return new \WP_Error( 'nca_locked', 'Too many attempts. Try again in ' . $mins . ' minutes or use a sign in link.', array( 'status' => 429 ) );
 	}
 
 	/** Sets the session cookie and returns where to send the person. */

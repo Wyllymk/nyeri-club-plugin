@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Notifications;
+namespace NCA\Notifications;
 
-use NGB\Core\Clock;
-use NGB\Core\Security;
-use NGB\Core\Settings;
-use NGB\Domain\BookingService;
-use NGB\Domain\People;
+use NCA\Core\Clock;
+use NCA\Core\Security;
+use NCA\Core\Settings;
+use NCA\Domain\BookingService;
+use NCA\Domain\People;
 
 defined( 'ABSPATH' ) || exit;
 

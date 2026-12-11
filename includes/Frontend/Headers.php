@@ -1,5 +1,5 @@
 <?php
-namespace NGB\Frontend;
+namespace NCA\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,7 +22,7 @@ final class Headers {
 			header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
 		}
 		// The WordPress admin bar (administrator only) needs inline scripts, so it skips the strict policy.
-		$cf = ( 'login' === Router::current() && \NGB\Core\Turnstile::active() ) ? ' https://challenges.cloudflare.com' : '';
+		$cf = ( 'login' === Router::current() && \NCA\Core\Turnstile::active() ) ? ' https://challenges.cloudflare.com' : '';
 		if ( ! ( is_user_logged_in() && current_user_can( 'manage_options' ) && is_admin_bar_showing() ) ) {
 			header(
 				"Content-Security-Policy: default-src 'self'; script-src 'self'{$cf}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'{$cf}; frame-src 'self'{$cf}; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"

@@ -1,7 +1,7 @@
 <?php
-namespace NGB\Frontend;
+namespace NCA\Frontend;
 
-use NGB\Core\Settings;
+use NCA\Core\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -11,7 +11,7 @@ final class Manifest {
 	}
 
 	public static function serve(): void {
-		if ( 'manifest' !== get_query_var( 'ngb_asset' ) ) {
+		if ( 'manifest' !== get_query_var( 'nca_asset' ) ) {
 			return;
 		}
 		$icon = static fn( string $f ) => esc_url_raw( get_theme_file_uri( 'assets/icons/' . $f ) );

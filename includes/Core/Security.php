@@ -1,5 +1,5 @@
 <?php
-namespace NGB\Core;
+namespace NCA\Core;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -7,7 +7,7 @@ final class Security {
 	/** Client IP. Only trusts REMOTE_ADDR unless a proxy header is allowed through the filter. */
 	public static function ip(): string {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
-		$ip = apply_filters( 'ngb_client_ip', $ip );
+		$ip = apply_filters( 'nca_client_ip', $ip );
 		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '0.0.0.0';
 	}
 
@@ -18,7 +18,7 @@ final class Security {
 
 	/** Counts a hit. Returns true while under the limit. */
 	public static function hit( string $key, int $max, int $window ): bool {
-		$k     = 'ngb_t_' . md5( $key );
+		$k     = 'nca_t_' . md5( $key );
 		$count = (int) get_transient( $k );
 		if ( $count >= $max ) {
 			return false;
@@ -28,11 +28,11 @@ final class Security {
 	}
 
 	public static function is_blocked( string $key, int $max ): bool {
-		return (int) get_transient( 'ngb_t_' . md5( $key ) ) >= $max;
+		return (int) get_transient( 'nca_t_' . md5( $key ) ) >= $max;
 	}
 
 	public static function clear( string $key ): void {
-		delete_transient( 'ngb_t_' . md5( $key ) );
+		delete_transient( 'nca_t_' . md5( $key ) );
 	}
 
 	public static function hash( string $value ): string {

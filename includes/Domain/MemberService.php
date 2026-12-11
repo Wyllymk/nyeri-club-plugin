@@ -1,11 +1,11 @@
 <?php
-namespace NGB\Domain;
+namespace NCA\Domain;
 
-use NGB\Audit\Logger;
-use NGB\Auth\Passwordless;
-use NGB\Core\Roles;
-use NGB\Core\Security;
-use NGB\Database\Schema;
+use NCA\Audit\Logger;
+use NCA\Auth\Passwordless;
+use NCA\Core\Roles;
+use NCA\Core\Security;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,7 +20,7 @@ final class MemberService {
 			$u = get_user_by( 'email', $id ) ?: get_user_by( 'login', $id );
 			return $u ?: null;
 		}
-		$ids = get_users( array( 'meta_key' => 'ngb_member_no', 'meta_value' => $id, 'fields' => 'ID', 'number' => 1 ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$ids = get_users( array( 'meta_key' => 'nca_member_no', 'meta_value' => $id, 'fields' => 'ID', 'number' => 1 ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		if ( $ids ) {
 			return get_userdata( (int) $ids[0] );
 		}
@@ -65,7 +65,7 @@ final class MemberService {
 		if ( '' === $no ) {
 			return false;
 		}
-		$ids = get_users( array( 'meta_key' => 'ngb_member_no', 'meta_value' => $no, 'fields' => 'ID', 'exclude' => $except ? array( $except ) : array() ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$ids = get_users( array( 'meta_key' => 'nca_member_no', 'meta_value' => $no, 'fields' => 'ID', 'exclude' => $except ? array( $except ) : array() ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		return (bool) $ids;
 	}
 
@@ -78,7 +78,7 @@ final class MemberService {
 			$e['member_no'] = 'That member number is already in use.';
 		}
 		if ( $e ) {
-			return new \WP_Error( 'ngb_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
+			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		$uid = wp_insert_user(
 			array(
@@ -92,11 +92,11 @@ final class MemberService {
 			)
 		);
 		if ( is_wp_error( $uid ) ) {
-			return new \WP_Error( 'ngb_user', $uid->get_error_message(), array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_user', $uid->get_error_message(), array( 'status' => 422 ) );
 		}
-		update_user_meta( $uid, 'ngb_member_no', $d['member_no'] );
-		update_user_meta( $uid, 'ngb_phone', $d['phone'] );
-		update_user_meta( $uid, 'ngb_status', 'active' );
+		update_user_meta( $uid, 'nca_member_no', $d['member_no'] );
+		update_user_meta( $uid, 'nca_phone', $d['phone'] );
+		update_user_meta( $uid, 'nca_status', 'active' );
 		$user = get_userdata( $uid );
 		Logger::log( 'member.created', 'user', $uid, 'Created member ' . $d['first_name'] . ' ' . $d['last_name'], null, array( 'member_no' => $d['member_no'], 'email' => $d['email'] ) );
 		if ( ! array_key_exists( 'send_invite', $in ) || filter_var( $in['send_invite'], FILTER_VALIDATE_BOOLEAN ) ) {
@@ -127,7 +127,7 @@ final class MemberService {
 	public static function delete_member( int $id, \WP_User $actor ) {
 		$u = get_userdata( $id );
 		if ( ! $u || ! Roles::is_member( $u ) ) {
-			return new \WP_Error( 'ngb_missing', 'Member not found.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'Member not found.', array( 'status' => 404 ) );
 		}
 		$before = People::user_payload( $u );
 		BookingService::drop_player( 'member', $id );
@@ -140,7 +140,7 @@ final class MemberService {
 	public static function update_member( int $id, array $in, \WP_User $actor ) {
 		$u = get_userdata( $id );
 		if ( ! $u || ! Roles::is_member( $u ) ) {
-			return new \WP_Error( 'ngb_missing', 'Member not found.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'Member not found.', array( 'status' => 404 ) );
 		}
 		$before = People::user_payload( $u );
 		$merged = array_merge( $before, array_intersect_key( $in, $before ) );
@@ -152,7 +152,7 @@ final class MemberService {
 			$e['member_no'] = 'That member number is already in use.';
 		}
 		if ( $e ) {
-			return new \WP_Error( 'ngb_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
+			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		wp_update_user(
 			array(
@@ -163,10 +163,10 @@ final class MemberService {
 				'display_name' => trim( $d['first_name'] . ' ' . $d['last_name'] ),
 			)
 		);
-		update_user_meta( $id, 'ngb_member_no', $d['member_no'] );
-		update_user_meta( $id, 'ngb_phone', $d['phone'] );
+		update_user_meta( $id, 'nca_member_no', $d['member_no'] );
+		update_user_meta( $id, 'nca_phone', $d['phone'] );
 		if ( isset( $in['status'] ) && in_array( $in['status'], array( 'active', 'suspended' ), true ) ) {
-			update_user_meta( $id, 'ngb_status', $in['status'] );
+			update_user_meta( $id, 'nca_status', $in['status'] );
 			if ( 'suspended' === $in['status'] ) {
 				\WP_Session_Tokens::get_instance( $id )->destroy_all();
 			}
@@ -182,7 +182,7 @@ final class MemberService {
 	}
 
 	public static function set_optout( int $uid, string $key, bool $value, \WP_User $actor ): void {
-		$meta = 'ngb_' . $key;
+		$meta = 'nca_' . $key;
 		$old  = (bool) get_user_meta( $uid, $meta, true );
 		if ( $old === $value ) {
 			return;
@@ -200,12 +200,12 @@ final class MemberService {
 
 		$status_clause = null;
 		if ( 'suspended' === $st ) {
-			$status_clause = array( 'key' => 'ngb_status', 'value' => 'suspended' );
+			$status_clause = array( 'key' => 'nca_status', 'value' => 'suspended' );
 		} elseif ( 'active' === $st ) {
 			$status_clause = array(
 				'relation' => 'OR',
-				array( 'key' => 'ngb_status', 'compare' => 'NOT EXISTS' ),
-				array( 'key' => 'ngb_status', 'value' => 'suspended', 'compare' => '!=' ),
+				array( 'key' => 'nca_status', 'compare' => 'NOT EXISTS' ),
+				array( 'key' => 'nca_status', 'value' => 'suspended', 'compare' => '!=' ),
 			);
 		}
 		$base = array( 'role__in' => 'staff' === $role ? array( Roles::STAFF, 'administrator' ) : array( Roles::MEMBER ), 'fields' => 'ID', 'orderby' => 'display_name', 'order' => 'ASC' );
@@ -217,10 +217,10 @@ final class MemberService {
 			$a1   = get_users( array_merge( $base, array( 'search' => $like, 'search_columns' => array( 'user_login', 'user_email', 'display_name' ), 'number' => 400 ) ) );
 			$mq   = array(
 				'relation' => 'OR',
-				array( 'key' => 'ngb_member_no', 'value' => $q, 'compare' => 'LIKE' ),
+				array( 'key' => 'nca_member_no', 'value' => $q, 'compare' => 'LIKE' ),
 				array( 'key' => 'first_name', 'value' => $q, 'compare' => 'LIKE' ),
 				array( 'key' => 'last_name', 'value' => $q, 'compare' => 'LIKE' ),
-				array( 'key' => 'ngb_phone', 'value' => preg_replace( '/\D/', '', $q ) ?: '@@@', 'compare' => 'LIKE' ),
+				array( 'key' => 'nca_phone', 'value' => preg_replace( '/\D/', '', $q ) ?: '@@@', 'compare' => 'LIKE' ),
 			);
 			$b2   = $base;
 			$b2['meta_query'] = $status_clause ? array( 'relation' => 'AND', $status_clause, $mq ) : array( $mq ); // phpcs:ignore WordPress.DB.SlowDBQuery
@@ -273,7 +273,7 @@ final class MemberService {
 			$e['email'] = 'That email is already in use.';
 		}
 		if ( $e ) {
-			return new \WP_Error( 'ngb_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
+			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		$uid = wp_insert_user(
 			array(
@@ -287,13 +287,13 @@ final class MemberService {
 			)
 		);
 		if ( is_wp_error( $uid ) ) {
-			return new \WP_Error( 'ngb_user', $uid->get_error_message(), array( 'status' => 422 ) );
+			return new \WP_Error( 'nca_user', $uid->get_error_message(), array( 'status' => 422 ) );
 		}
-		update_user_meta( $uid, 'ngb_staff_title', mb_substr( $title, 0, 60 ) );
-		update_user_meta( $uid, 'ngb_phone', $d['phone'] );
-		update_user_meta( $uid, 'ngb_status', 'active' );
+		update_user_meta( $uid, 'nca_staff_title', mb_substr( $title, 0, 60 ) );
+		update_user_meta( $uid, 'nca_phone', $d['phone'] );
+		update_user_meta( $uid, 'nca_status', 'active' );
 		if ( '' !== $d['member_no'] ) {
-			update_user_meta( $uid, 'ngb_member_no', $d['member_no'] );
+			update_user_meta( $uid, 'nca_member_no', $d['member_no'] );
 		}
 		$user = get_userdata( $uid );
 		Logger::log( 'staff.created', 'user', $uid, 'Created staff ' . $user->display_name . ' (' . $title . ')', null, array( 'email' => $d['email'], 'title' => $title ) );
@@ -306,7 +306,7 @@ final class MemberService {
 	public static function update_staff( int $id, array $in, \WP_User $actor ) {
 		$u = get_userdata( $id );
 		if ( ! $u || ! in_array( Roles::STAFF, (array) $u->roles, true ) ) {
-			return new \WP_Error( 'ngb_missing', 'Staff member not found.', array( 'status' => 404 ) );
+			return new \WP_Error( 'nca_missing', 'Staff member not found.', array( 'status' => 404 ) );
 		}
 		$before = People::user_payload( $u );
 		$merged = array_merge( $before, array_intersect_key( $in, $before ) );
@@ -315,15 +315,15 @@ final class MemberService {
 			$e['email'] = 'That email is already in use.';
 		}
 		if ( $e ) {
-			return new \WP_Error( 'ngb_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
+			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		wp_update_user( array( 'ID' => $id, 'user_email' => $d['email'], 'first_name' => $d['first_name'], 'last_name' => $d['last_name'], 'display_name' => trim( $d['first_name'] . ' ' . $d['last_name'] ) ) );
-		update_user_meta( $id, 'ngb_phone', $d['phone'] );
+		update_user_meta( $id, 'nca_phone', $d['phone'] );
 		if ( ! empty( $in['title'] ) ) {
-			update_user_meta( $id, 'ngb_staff_title', mb_substr( sanitize_text_field( $in['title'] ), 0, 60 ) );
+			update_user_meta( $id, 'nca_staff_title', mb_substr( sanitize_text_field( $in['title'] ), 0, 60 ) );
 		}
 		if ( isset( $in['status'] ) && in_array( $in['status'], array( 'active', 'suspended' ), true ) && $actor->ID !== $id ) {
-			update_user_meta( $id, 'ngb_status', $in['status'] );
+			update_user_meta( $id, 'nca_status', $in['status'] );
 			if ( 'suspended' === $in['status'] ) {
 				\WP_Session_Tokens::get_instance( $id )->destroy_all();
 			}

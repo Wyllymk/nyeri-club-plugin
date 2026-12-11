@@ -1,8 +1,8 @@
 <?php
-namespace NGB\Domain;
+namespace NCA\Domain;
 
-use NGB\Core\Clock;
-use NGB\Core\Settings;
+use NCA\Core\Clock;
+use NCA\Core\Settings;
 
 defined( 'ABSPATH' ) || exit;
 

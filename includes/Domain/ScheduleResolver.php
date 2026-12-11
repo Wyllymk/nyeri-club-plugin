@@ -1,9 +1,9 @@
 <?php
-namespace NGB\Domain;
+namespace NCA\Domain;
 
-use NGB\Core\Cache;
-use NGB\Core\Settings;
-use NGB\Database\Schema;
+use NCA\Core\Cache;
+use NCA\Core\Settings;
+use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
