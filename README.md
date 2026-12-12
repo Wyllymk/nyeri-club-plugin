@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.8.1
+- **Version:** 2.8.4
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -75,6 +75,12 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.8.4 — 12 December 2026
+
+- Added a one-time VMS data importer in the admin tools page for guests, reciprocal clubs, reciprocal members and user meta.
+- Fixed the login trouble-signing-in box contrast in dark mode and simplified the club office call button.
+- Kept the plugin and theme versions in step at 2.8.4.
 
 ### 2.8.1 — 12 December 2026
 
