@@ -1,6 +1,7 @@
 <?php
 namespace NCA;
 
+use NCA\Admin\VmsImporter;
 use NCA\Audit\Logger;
 use NCA\Audit\RestAudit;
 use NCA\Auth\AppTokens;
@@ -35,6 +36,7 @@ final class Plugin {
 		Scheduler::init();
 		Roles::init_hooks();
 		AppTokens::init();
+		VmsImporter::init();
 
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest' ) );
 	}

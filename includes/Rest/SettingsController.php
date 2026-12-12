@@ -79,6 +79,20 @@ final class SettingsController extends BaseController {
 		if ( 'turnstile' === $g ) {
 			$v = trim( (string) ( $body['secret_key'] ?? '' ) );
 			if ( '' !== $v ) {
+				// Stop the common lockout: the public site key (0x4…) pasted into the secret box,
+				// or a secret Cloudflare rejects. Check against the site key saved in this same save.
+				$SITE = ''; $secret_v = $v;
+				$sk = trim( (string) ( $body['site_key'] ?? Settings::get( 'turnstile.site_key', '' ) ) );
+				if ( '' !== $sk && $v === $sk ) {
+					return $this->fail( 'nca_invalid', 'That is the site key, not the secret key. In the Cloudflare dashboard, open this widget and copy the secret key (not the site key), then save again.', 422, array( 'fields' => array( 'secret_key' => 'Paste the secret key, not the site key.' ) ) );
+				}
+				if ( ! \NCA\Core\Turnstile::looks_like_secret( $v ) ) {
+					return $this->fail( 'nca_invalid', 'That does not look like a Cloudflare secret key. It starts with 0x4 and ends with A. Copy the secret key for this widget from the Cloudflare dashboard.', 422, array( 'fields' => array( 'secret_key' => 'Paste the secret key from the Cloudflare dashboard.' ) ) );
+				}
+				$se = \NCA\Core\Turnstile::secret_error( $v );
+				if ( 'invalid-input-secret' === $se ) {
+					return $this->fail( 'nca_invalid', 'Cloudflare does not know that secret key. Paste the secret key for the site key saved here, from the same widget in the Cloudflare dashboard.', 422, array( 'fields' => array( 'secret_key' => 'Cloudflare rejected this secret key.' ) ) );
+				}
 				Secrets::set( 'turnstile_secret', $v );
 				Logger::log( 'settings.turnstile_secret', 'settings', null, 'Changed the Cloudflare Turnstile secret key' );
 			}
