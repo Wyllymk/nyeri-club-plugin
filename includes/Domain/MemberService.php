@@ -239,6 +239,7 @@ final class MemberService {
 		$page = max( 1, (int) ( $a['page'] ?? 1 ) );
 		$per  = min( 50, max( 5, (int) ( $a['per_page'] ?? 20 ) ) );
 		$q    = trim( (string) ( $a['q'] ?? '' ) );
+		$by   = (string) ( $a['by'] ?? '' );
 		$st   = (string) ( $a['status'] ?? '' );
 		$role = (string) ( $a['role'] ?? Roles::MEMBER );
 
@@ -257,18 +258,36 @@ final class MemberService {
 			$base['meta_query'] = array( $status_clause ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		}
 		if ( '' !== $q ) {
-			$like = '*' . $q . '*';
-			$a1   = get_users( array_merge( $base, array( 'search' => $like, 'search_columns' => array( 'user_login', 'user_email', 'display_name' ), 'number' => 400 ) ) );
-			$mq   = array(
-				'relation' => 'OR',
+			$like    = '*' . $q . '*';
+			$columns = array( 'user_login', 'user_email', 'display_name' );
+			$meta    = array(
 				array( 'key' => 'nca_member_no', 'value' => $q, 'compare' => 'LIKE' ),
 				array( 'key' => 'first_name', 'value' => $q, 'compare' => 'LIKE' ),
 				array( 'key' => 'last_name', 'value' => $q, 'compare' => 'LIKE' ),
 				array( 'key' => 'nca_phone', 'value' => preg_replace( '/\D/', '', $q ) ?: '@@@', 'compare' => 'LIKE' ),
 			);
+			if ( 'name' === $by ) {
+				$columns = array( 'display_name' );
+				$meta    = array_slice( $meta, 0, 1 );
+				$meta    = array( array( 'key' => 'first_name', 'value' => $q, 'compare' => 'LIKE' ), array( 'key' => 'last_name', 'value' => $q, 'compare' => 'LIKE' ), array( 'key' => 'nca_member_no', 'value' => $q, 'compare' => 'LIKE' ) );
+			} elseif ( 'number' === $by ) {
+				$columns = array( 'user_login' );
+				$meta    = array( array( 'key' => 'nca_member_no', 'value' => $q, 'compare' => 'LIKE' ) );
+			} elseif ( 'phone' === $by ) {
+				$columns = array();
+				$meta    = array( array( 'key' => 'nca_phone', 'value' => preg_replace( '/\D/', '', $q ) ?: '@@@', 'compare' => 'LIKE' ) );
+			} elseif ( 'email' === $by ) {
+				$columns = array( 'user_email' );
+				$meta    = array();
+			}
+			// An empty column list means "email only" is handled, phone only has no column match.
+			$a1 = $columns ? get_users( array_merge( $base, array( 'search' => $like, 'search_columns' => $columns, 'number' => 400 ) ) ) : array();
+			$mq = $meta ? array( 'relation' => 'OR', ...$meta ) : array();
 			$b2   = $base;
-			$b2['meta_query'] = $status_clause ? array( 'relation' => 'AND', $status_clause, $mq ) : array( $mq ); // phpcs:ignore WordPress.DB.SlowDBQuery
-			$a2   = get_users( array_merge( $b2, array( 'number' => 400 ) ) );
+			if ( $mq ) {
+				$b2['meta_query'] = $status_clause ? array( 'relation' => 'AND', $status_clause, $mq ) : array( $mq ); // phpcs:ignore WordPress.DB.SlowDBQuery
+			}
+			$a2   = $mq ? get_users( array_merge( $b2, array( 'number' => 400 ) ) ) : array();
 			$ids  = array_values( array_unique( array_merge( $a1, $a2 ) ) );
 			$total = count( $ids );
 			$ids   = $ids ? array_slice( $ids, ( $page - 1 ) * $per, $per ) : array();

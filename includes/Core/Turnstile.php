@@ -33,11 +33,19 @@ final class Turnstile {
 		if ( '' === $token || strlen( $token ) > 2048 ) {
 			return new \WP_Error( 'nca_captcha', 'Complete the security check, then try again.', array( 'status' => 400 ) );
 		}
-		$res = wp_remote_post( self::VERIFY, array( 'timeout' => 8, 'body' => array( 'secret' => self::secret(), 'response' => $token, 'remoteip' => Security::ip() ) ) );
+		$res = wp_remote_post( self::VERIFY, array( 'timeout' => 8, 'body' => array( 'secret' => self::secret(), 'response' => $token, /* remoteip omitted: proxy-safe */ ) ) );
 		if ( is_wp_error( $res ) ) {
 			return new \WP_Error( 'nca_captcha', 'The security check could not be verified. Try again in a moment.', array( 'status' => 503 ) );
 		}
 		$j = json_decode( (string) wp_remote_retrieve_body( $res ), true );
-		return is_array( $j ) && ! empty( $j['success'] ) ? true : new \WP_Error( 'nca_captcha', 'The security check failed. Reload the check and try again.', array( 'status' => 400 ) );
+		if ( is_array( $j ) && ! empty( $j['success'] ) ) {
+			return true;
+		}
+		$codes = isset( $j['error-codes'] ) && is_array( $j['error-codes'] ) ? implode( ', ', $j['error-codes'] ) : '';
+		$msg = 'The security check failed. Reload the check and try again.';
+		if ( '' !== $codes ) {
+			$msg .= ' (' . $codes . ')';
+		}
+		return new \WP_Error( 'nca_captcha', $msg, array( 'status' => 400, 'codes' => $codes ) );
 	}
 }

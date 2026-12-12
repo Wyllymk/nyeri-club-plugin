@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Builds the club PDF files: members, staff, guests, tee times, the audit trail and reports. */
 final class Exporter {
-	const TYPES = array( 'members', 'staff', 'guests', 'suppliers', 'accommodation', 'reciprocal', 'audit', 'tee-times', 'visitors' );
+	const TYPES = array( 'members', 'staff', 'guests', 'suppliers', 'accommodation', 'reciprocal', 'audit', 'tee-times', 'visitors', 'profile' );
 
 	/** True when this user may make a file of this kind. */
 	public static function allowed( string $type, \WP_User $user ): bool {
@@ -34,6 +34,9 @@ final class Exporter {
 		}
 		if ( 'tee-times' === $type ) {
 			return $user->has_cap( 'nca_view_sheet' );
+		}
+		if ( 'profile' === $type ) {
+			return $user->has_cap( 'nca_manage_members' ) || $user->has_cap( 'nca_view_visitors' );
 		}
 		return $user->has_cap( 'nca_export' ) || $user->has_cap( 'manage_options' );
 	}
@@ -55,6 +58,7 @@ final class Exporter {
 			'audit'         => 'Audit trail',
 			'tee-times'     => 'Tee times',
 			'visitors'      => 'Visitor report',
+			'profile'       => 'Person profile',
 		);
 		$subs = array();
 		if ( $from && $to ) {
@@ -62,6 +66,10 @@ final class Exporter {
 		}
 		if ( $q ) {
 			$subs[] = 'Search: "' . $q . '"';
+		}
+		$person = 'profile' === $type ? \NCA\Domain\Activity::subject( (string) ( $a['subject_type'] ?? '' ), (int) ( $a['subject_id'] ?? 0 ) ) : null;
+		if ( $person ) {
+			$titles['profile'] = $person['name'] . ', ' . ( 'guest' === $person['kind'] ? 'guest' : ( 'reciprocal' === $person['kind'] ? 'reciprocal visitor' : ( 'staff' === $person['kind'] ? 'staff' : 'member' ) ) );
 		}
 		$pdf = new Pdf( $titles[ $type ] ?? 'Report', implode( ' · ', $subs ) );
 
@@ -90,11 +98,15 @@ final class Exporter {
 			case 'tee-times':
 				self::teeTimes( $pdf, $from, $to );
 				break;
+			case 'profile':
+				self::profile( $pdf, $a );
+				break;
 			default:
 				self::visitors( $pdf, $from, $to );
 		}
 
-		$name = 'nyeri-club-' . $type . '-' . gmdate( 'Ymd-Hi' ) . '.pdf';
+		$slug = $person ? sanitize_title( $person['name'] ) . '-' : '';
+		$name = 'nyeri-club-' . $slug . $type . '-' . gmdate( 'Ymd-Hi' ) . '.pdf';
 		return array( 'filename' => $name, 'data' => $pdf->output() );
 	}
 
@@ -447,6 +459,46 @@ final class Exporter {
 				array( 'Guests', 60, 'right' ),
 			),
 			$hosts
+		);
+	}
+
+	/** One person: who they are, then everything that touched them. */
+	private static function profile( Pdf $pdf, array $a ): void {
+		$type = (string) ( $a['subject_type'] ?? '' );
+		$id   = (int) ( $a['subject_id'] ?? 0 );
+		$who  = \NCA\Domain\Activity::subject( $type, $id );
+		if ( ! $who ) {
+			$pdf->heading( 'This record is gone' );
+			return;
+		}
+		$pdf->summary(
+			array(
+				'Name'   => $who['name'],
+				'Role'   => $who['note'],
+				'Number' => $who['number'] ?: 'None',
+				'Status' => ucfirst( (string) $who['status'] ),
+				'Phone'  => $who['phone'] ?: 'None',
+				'Email'  => $who['email'] ?: 'None',
+				'Since'  => self::day( (string) $who['created'] ),
+			)
+		);
+		$feed = \NCA\Domain\Activity::feed( $type, $id, 300 );
+		$pdf->heading( 'Activity (' . $feed['count'] . ')' );
+		$rows = array();
+		foreach ( $feed['items'] as $e ) {
+			$rows[] = array(
+				substr( (string) $e['at'], 0, 16 ),
+				(string) $e['title'],
+				(string) $e['detail'],
+			);
+		}
+		$pdf->table(
+			array(
+				array( 'When', 95 ),
+				array( 'What', 120 ),
+				array( 'Detail', 260 ),
+			),
+			$rows
 		);
 	}
 

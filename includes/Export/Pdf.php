@@ -4,308 +4,171 @@ namespace NCA\Export;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A small PDF writer for the club exports. No outside library.
- * A4 pages, a branded header with the club logo, tables and a page footer.
+ * Report PDFs, built as HTML and CSS and rendered by dompdf.
+ *
+ * The same small API as before: summary(), heading(), table(), output().
+ * dompdf wraps long values, repeats the table header on each page and keeps
+ * the logo at the top, so every export reads like a printed club document.
  */
 final class Pdf {
-	const W = 595.28;
-	const H = 841.89;
-
 	private string $title;
 	private string $subtitle;
 	private string $club;
+	private string $phone;
+	private string $email;
 	private string $made;
-	private ?array $logo = null;
-	private array $pages   = array();
-	private string $ops    = '';
-	private float $y       = 0.0;
-	private float $left    = 40.0;
-	private float $right   = 40.0;
-	private float $bottom  = 64.0;
+	private array $blocks = array();
+	private string $logo   = '';
 
 	public function __construct( string $title, string $subtitle = '' ) {
 		$this->title    = $title;
 		$this->subtitle = $subtitle;
 		$this->club     = (string) \NCA\Core\Settings::get( 'display.club_name', 'Nyeri Club' );
+		$this->phone    = (string) \NCA\Core\Settings::get( 'display.club_phone', '' );
+		$this->email    = (string) \NCA\Core\Settings::get( 'display.club_email', '' );
 		$this->made     = gmdate( 'j F Y, H:i' ) . ' UTC';
-		$logo           = dirname( __DIR__, 2 ) . '/assets/pdf/logo.jpg';
-		if ( is_readable( $logo ) ) {
-			$info = @getimagesize( $logo ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			if ( $info && IMAGETYPE_JPEG === $info[2] ) {
-				$this->logo = array( 'w' => $info[0], 'h' => $info[1], 'data' => (string) file_get_contents( $logo ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			}
+		$logo           = \NCA\Core\Branding::logo_path();
+		if ( $logo && is_readable( $logo ) ) {
+			$this->logo = $logo;
 		}
-		$this->newPage();
 	}
 
-	/* ------------------------------------------------------------- pages */
-
-	private function newPage(): void {
-		if ( '' !== $this->ops ) {
-			$this->pages[] = $this->ops;
-		}
-		$this->ops = '';
-		$this->header();
-		$this->y = self::H - 118.0;
-	}
-
-	private function header(): void {
-		$h = 86.0;
-		$this->rect( 0, self::H - $h, self::W, $h, array( 0.059, 0.38, 0.27 ) );
-		$this->rect( 0, self::H - $h, self::W, 3, array( 0.812, 0.651, 0.31 ) );
-		$text_x = $this->left;
-		if ( $this->logo ) {
-			$w = 44.0;
-			$hh = $w * ( $this->logo['h'] / max( 1, $this->logo['w'] ) );
-			$this->image( 0, 0, $w, $hh, $this->left, self::H - 22 - $hh );
-			$text_x = $this->left + $w + 12;
-		}
-		$this->text( $text_x, self::H - 36, $this->club, 15, true, array( 1, 1, 1 ) );
-		$this->text( $text_x, self::H - 51, $this->title, 10, false, array( 0.85, 0.94, 0.88 ) );
-		if ( '' !== $this->subtitle ) {
-			$this->text( $text_x, self::H - 64, $this->trunc( $this->subtitle, 96 ), 8, false, array( 0.78, 0.89, 0.83 ) );
-		}
-		$this->text( self::W - $this->right - 150, self::H - 36, $this->made, 8, false, array( 1, 1, 1 ), 150, 'right' );
-		$this->text( self::W - $this->right - 150, self::H - 49, 'Nyeri Club app', 8, false, array( 0.78, 0.89, 0.83 ), 150, 'right' );
-	}
-
-	/** Fit for a little room to breathe before the footer. */
-	private function room( float $need ): bool {
-		if ( $this->y - $need < $this->bottom ) {
-			$this->newPage();
-			return true;
-		}
-		return false;
-	}
-
-	/* ------------------------------------------------------------ public */
-
-	/** A band of label and value pairs, two per line. */
 	public function summary( array $pairs ): void {
-		$col = ( self::W - $this->left - $this->right ) / 2;
-		$i   = 0;
+		$cells = '';
 		foreach ( $pairs as $label => $value ) {
-			if ( 0 === $i % 2 ) {
-				$this->room( 22 );
-			}
-			$x = $this->left + ( $i % 2 ) * $col;
-			$this->text( $x, $this->y, $this->trunc( (string) $label, 30 ), 8, false, array( 0.35, 0.45, 0.4 ) );
-			$this->text( $x + 150, $this->y, $this->trunc( (string) $value, 42 ), 9.5, true, array( 0.06, 0.13, 0.1 ) );
-			if ( 1 === $i % 2 ) {
-				$this->y -= 20;
-			}
-			++$i;
+			$cells .= '<div class="stat"><span>' . $this->e( (string) $label ) . '</span><strong>' . $this->e( (string) $value ) . '</strong></div>';
 		}
-		if ( 1 === $i % 2 ) {
-			$this->y -= 20;
-		}
-		$this->y -= 8;
+		$this->blocks[] = '<div class="stats">' . $cells . '</div>';
 	}
 
 	public function heading( string $text ): void {
-		$this->room( 34 );
-		$this->text( $this->left, $this->y, $text, 11, true, array( 0.059, 0.38, 0.27 ) );
-		$this->rect( $this->left, $this->y - 5, 28, 2, array( 0.812, 0.651, 0.31 ) );
-		$this->y -= 18;
+		$this->blocks[] = '<h2 class="section">' . $this->e( $text ) . '</h2>';
 	}
 
 	/**
-	 * A table. Each column is [heading, width in points, align].
-	 * Rows are cut to one line; long values get an ellipsis.
+	 * Each column is [heading, width in points, align].
+	 * Cells wrap instead of being cut, so no text is lost.
 	 */
 	public function table( array $cols, array $rows ): void {
 		if ( ! $rows ) {
-			$this->text( $this->left, $this->y, 'No records for this choice.', 9, false, array( 0.4, 0.45, 0.42 ) );
-			$this->y -= 18;
+			$this->blocks[] = '<p class="empty">No records for this choice.</p>';
 			return;
 		}
-		$this->tableHead( $cols );
-		$zebra = false;
+		$total = 0;
+		foreach ( $cols as $c ) {
+			$total += (float) $c[1];
+		}
+		$total = max( 1.0, $total );
+		$colg  = '';
+		foreach ( $cols as $c ) {
+			$colg .= '<col style="width:' . round( ( (float) $c[1] / $total ) * 100, 2 ) . '%">';
+		}
+		$head = '';
+		foreach ( $cols as $c ) {
+			$head .= '<th class="' . ( ( $c[2] ?? 'left' ) === 'right' ? 'r' : '' ) . '">' . $this->e( (string) $c[0] ) . '</th>';
+		}
+		$body = '';
 		foreach ( $rows as $row ) {
-			if ( $this->room( 18 ) ) {
-				$this->tableHead( $cols );
-				$zebra = false;
-			}
-			if ( $zebra ) {
-				$this->rect( $this->left, $this->y - 4, $this->totalWidth( $cols ), 16, array( 0.965, 0.98, 0.97 ) );
-			}
-			$x = $this->left + 4;
+			$body .= '<tr>';
 			foreach ( $cols as $i => $c ) {
-				$w    = $c[1];
-				$val  = $this->trunc( (string) ( $row[ $i ] ?? '' ), $this->fit( $w - 8, 8 ) );
-				$al   = $c[2] ?? 'left';
-				$this->text( $al === 'right' ? $x + $w - 8 : $x, $this->y, $val, 8, 0 === $i, array( 0.08, 0.15, 0.12 ), $w - 8, $al );
-				$x += $w;
+				$v   = (string) ( $row[ $i ] ?? '' );
+				$cls = 0 === $i ? 'name' : '';
+				if ( ( $c[2] ?? 'left' ) === 'right' ) {
+					$cls .= ' r';
+				}
+				$body .= '<td class="' . trim( $cls ) . '">' . ( '' === $v ? '<span class="dash">—</span>' : $this->e( $v ) ) . '</td>';
 			}
-			$this->y -= 16;
-			$zebra = ! $zebra;
+			$body .= '</tr>';
 		}
-		$this->y -= 8;
-	}
-
-	private function tableHead( array $cols ): void {
-		$w = $this->totalWidth( $cols );
-		$this->rect( $this->left, $this->y - 4, $w, 18, array( 0.898, 0.949, 0.918 ) );
-		$x = $this->left + 4;
-		foreach ( $cols as $c ) {
-			$al = $c[2] ?? 'left';
-			$this->text( $al === 'right' ? $x + $c[1] - 8 : $x, $this->y + 1, $this->trunc( (string) $c[0], $this->fit( $c[1] - 8, 8 ) ), 8, true, array( 0.059, 0.38, 0.27 ), $c[1] - 8, $al );
-			$x += $c[1];
-		}
-		$this->y -= 18;
-	}
-
-	private function totalWidth( array $cols ): float {
-		$w = 0.0;
-		foreach ( $cols as $c ) {
-			$w += $c[1];
-		}
-		return $w;
+		$this->blocks[] = '<table><colgroup>' . $colg . '</colgroup><thead><tr>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table>';
 	}
 
 	public function output(): string {
-		$this->pages[] = $this->ops;
-		$this->ops     = '';
-		$total         = count( $this->pages );
-		$n             = 1;
-		foreach ( $this->pages as $i => $ops ) {
-			$foot = '';
-			$foot .= $this->cmd( 0.85, 0.9, 0.87 ) . ' 1 w ' . $this->fmt( $this->left ) . ' 44 m ' . $this->fmt( self::W - $this->right ) . ' 44 l S'. "\n";
-			$foot .= $this->textOp( $this->left, 32, $this->club . ' · ' . $this->title, 8, false, array( 0.42, 0.5, 0.45 ) );
-			$foot .= $this->textOp( self::W - $this->right - 120, 32, 'Page ' . ( $i + 1 ) . ' of ' . $total, 8, false, array( 0.42, 0.5, 0.45 ), 120, 'right' );
-			$this->pages[ $i ] = $ops . $foot;
-			++$n;
-		}
-		return $this->build();
+		$opt = new \Dompdf\Options();
+		$opt->set( 'isRemoteEnabled', false );
+		$opt->set( 'isHtml5ParserEnabled', true );
+		$opt->set( 'defaultFont', 'DejaVu Sans' );
+		$opt->set( 'chroot', NCA_PATH );
+		$opt->set( 'tempDir', sys_get_temp_dir() );
+		$opt->set( 'dpi', 120 );
+
+		$dompdf = new \Dompdf\Dompdf( $opt );
+		$dompdf->loadHtml( $this->html(), 'UTF-8' );
+		$dompdf->setPaper( 'A4', 'portrait' );
+		$dompdf->render();
+
+		$canvas = $dompdf->getCanvas();
+		$w      = $canvas->get_width();
+		$h      = $canvas->get_height();
+		$grey   = array( 0.42, 0.49, 0.45 );
+		$canvas->page_text( 48, $h - 26, $this->club . '  ·  ' . $this->title, 'DejaVu Sans', 7.5, $grey );
+		$canvas->page_text( $w - 160, $h - 26, 'Page {PAGE_NUM} of {PAGE_COUNT}', 'DejaVu Sans', 7.5, $grey );
+
+		return (string) $dompdf->output();
 	}
 
-	/* ------------------------------------------------------- primitives */
+	/* ------------------------------------------------------------ markup */
 
-	private function cmd( float $r, float $g, float $b ): string {
-		return $this->fmt( $r ) . ' ' . $this->fmt( $g ) . ' ' . $this->fmt( $b ) . ' rg';
+	private function html(): string {
+		$contact = array_filter( array( $this->phone, $this->email ) );
+		$logo    = '';
+		if ( '' !== $this->logo ) {
+			$logo = '<img src="' . $this->e( $this->logo ) . '" alt="">';
+		}
+		$sub = '' !== $this->subtitle ? '<p class="sub">' . $this->e( $this->subtitle ) . '</p>' : '';
+		$cco = $contact ? '<p class="contact">' . $this->e( implode( '  ·  ', $contact ) ) . '</p>' : '';
+
+		return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' . $this->css() . '</style></head><body>'
+			. '<table class="head"><tr>'
+			. '<td class="logo">' . $logo . '</td>'
+			. '<td class="who"><div class="club">' . $this->e( $this->club ) . '</div>'
+			. '<div class="tag">Nyeri Club app</div></td>'
+			. '<td class="meta"><div class="made">' . $this->e( $this->made ) . '</div>' . $cco . '</td>'
+			. '</tr></table>'
+			. '<div class="rule"></div>'
+			. '<h1>' . $this->e( $this->title ) . '</h1>' . $sub
+			. implode( '', $this->blocks )
+			. '</body></html>';
 	}
 
-	private function rect( float $x, float $y, float $w, float $h, array $rgb ): void {
-		$this->ops .= 'q ' . $this->cmd( $rgb[0], $rgb[1], $rgb[2] ) . ' ' . $this->fmt( $x ) . ' ' . $this->fmt( $y ) . ' ' . $this->fmt( $w ) . ' ' . $this->fmt( $h ) . " re f Q\n";
+	private function css(): string {
+		return '
+		@page { margin: 40px 40px 56px 40px; }
+		* { box-sizing: border-box; }
+		body { font-family: "DejaVu Sans", sans-serif; color: #16241d; font-size: 9.5px; line-height: 1.45; }
+		table.head { width: 100%; border-collapse: collapse; margin: 0; }
+		table.head td { border: 0; padding: 0; background: none; vertical-align: middle; }
+		table.head td.logo { width: 56px; }
+		table.head td.logo img { width: 44px; height: 44px; }
+		table.head .club { font-size: 16px; font-weight: bold; color: #0f6145; }
+		table.head .tag { font-size: 8px; color: #6b8476; text-transform: uppercase; letter-spacing: 1.4px; margin-top: 1px; }
+		table.head td.meta { text-align: right; color: #5d7a6b; font-size: 8px; line-height: 1.5; }
+		table.head td.meta .made { color: #16241d; font-weight: bold; }
+		table.head td.meta p { margin: 0; }
+		.rule { height: 3px; background: #0f6145; margin: 11px 0 0; }
+		h1 { font-size: 21px; margin: 18px 0 2px; color: #0f2f22; letter-spacing: -.2px; }
+		.sub { margin: 0 0 14px; color: #5d7a6b; font-size: 9.5px; }
+		.stats { margin: 6px 0 14px; }
+		.stat { display: inline-block; width: 31%; vertical-align: top; background: #f3f8f5; border-left: 3px solid #cfa64f;
+			padding: 7px 9px; margin: 0 1.5% 6px 0; }
+		.stat span { display: block; font-size: 7.5px; text-transform: uppercase; letter-spacing: .8px; color: #5d7a6b; }
+		.stat strong { display: block; font-size: 13px; color: #0f2f22; margin-top: 2px; }
+		.section { font-size: 12px; color: #0f6145; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #dbe7df; }
+		table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; page-break-inside: auto; }
+		thead { display: table-header-group; }
+		tr { page-break-inside: avoid; }
+		th { background: #0f6145; color: #ffffff; font-size: 8px; text-transform: uppercase; letter-spacing: .6px;
+			text-align: left; padding: 6px 7px; font-weight: bold; }
+		td { padding: 5.5px 7px; border-bottom: 1px solid #e3ece6; vertical-align: top; font-size: 8.6px; }
+		tbody tr:nth-child(even) td { background: #f6faf7; }
+		td.name { font-weight: bold; color: #10251b; }
+		.r { text-align: right; }
+		.dash { color: #a9b8b0; }
+		.empty { color: #5d7a6b; font-style: italic; padding: 6px 0 12px; }
+		';
 	}
 
-	private function image( float $x, float $y, float $w, float $h, float $dx, float $dy ): void {
-		if ( ! $this->logo ) {
-			return;
-		}
-		$this->ops .= 'q ' . $this->fmt( $w ) . ' 0 0 ' . $this->fmt( $h ) . ' ' . $this->fmt( $dx ) . ' ' . $this->fmt( $dy ) . " cm /Im0 Do Q\n";
-	}
-
-	private function text( float $x, float $y, string $text, float $size, bool $bold, array $rgb, float $max = 0.0, string $align = 'left' ): void {
-		if ( '' === $text ) {
-			return;
-		}
-		$w = $max > 0 ? $max : $this->width( $text, $size );
-		$cx = $x;
-		if ( 'right' === $align ) {
-			$cx = $x + $w - $this->width( $text, $size );
-		} elseif ( 'center' === $align ) {
-			$cx = $x + ( $w - $this->width( $text, $size ) ) / 2;
-		}
-		$this->ops .= $this->textOp( $cx, $y, $text, $size, $bold, $rgb );
-	}
-
-	private function textOp( float $x, float $y, string $text, float $size, bool $bold, array $rgb, float $max = 0.0, string $align = 'left' ): string {
-		if ( '' === $text ) {
-			return '';
-		}
-		$cx = $x;
-		if ( $max > 0 ) {
-			if ( 'right' === $align ) {
-				$cx = $x + $max - $this->width( $text, $size );
-			} elseif ( 'center' === $align ) {
-				$cx = $x + ( $max - $this->width( $text, $size ) ) / 2;
-			}
-		}
-		$font = $bold ? '/F2' : '/F1';
-		return $this->cmd( $rgb[0], $rgb[1], $rgb[2] ) . " BT {$font} " . $this->fmt( $size ) . ' Tf ' . $this->fmt( $cx ) . ' ' . $this->fmt( $y ) . ' Td (' . $this->esc( $text ) . ") Tj ET\n";
-	}
-
-	/** Helvetica is narrow; about 0.5 of the size per character is close enough. */
-	private function width( string $text, float $size ): float {
-		return strlen( $text ) * $size * 0.5;
-	}
-
-	private function fit( float $w, float $size ): int {
-		return max( 3, (int) floor( $w / ( $size * 0.5 ) ) );
-	}
-
-	private function trunc( string $text, int $limit ): string {
-		$text = $this->ascii( $text );
-		if ( mb_strlen( $text ) <= $limit ) {
-			return $text;
-		}
-		return mb_substr( $text, 0, max( 1, $limit - 1 ) ) . '…';
-	}
-
-	private function ascii( string $text ): string {
-		$text = wp_strip_all_tags( $text );
-		if ( function_exists( 'iconv' ) ) {
-			$out = @iconv( 'UTF-8', 'ASCII//TRANSLIT//IGNORE', $text ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			if ( false !== $out ) {
-				$text = $out;
-			}
-		}
-		$text = preg_replace( '/[\x00-\x1F\x7F]/', ' ', $text );
-		return trim( preg_replace( '/\s+/', ' ', (string) $text ) );
-	}
-
-	private function esc( string $text ): string {
-		$text = $this->ascii( $text );
-		return str_replace( array( '\\', '(', ')' ), array( '\\\\', '\\(', '\\)' ), $text );
-	}
-
-	private function fmt( float $n ): string {
-		return rtrim( rtrim( number_format( $n, 2, '.', '' ), '0' ), '.' ) ?: '0';
-	}
-
-	/* -------------------------------------------------------- file build */
-
-	private function build(): string {
-		$objects = array();
-		$pageIds = array();
-		$obj     = 1;
-		$catalog = $obj++;
-		$pagesId = $obj++;
-		$f1      = $obj++;
-		$f2      = $obj++;
-		$img     = $this->logo ? $obj++ : 0;
-
-		foreach ( $this->pages as $ops ) {
-			$cid        = $obj++;
-			$pid        = $obj++;
-			$pageIds[]  = $pid;
-			$stream     = gzcompress( $ops );
-			$objects[ $cid ] = "<< /Length " . strlen( $stream ) . " /Filter /FlateDecode >>\nstream\n" . $stream . "\nendstream";
-			$objects[ $pid ] = "<< /Type /Page /Parent {$pagesId} 0 R /MediaBox [0 0 " . self::W . ' ' . self::H . "] /Resources << /Font << /F1 {$f1} 0 R /F2 {$f2} 0 R >>" . ( $img ? " /XObject << /Im0 {$img} 0 R >>" : '' ) . " >> /Contents {$cid} 0 R >>";
-		}
-		$objects[ $catalog ] = "<< /Type /Catalog /Pages {$pagesId} 0 R >>";
-		$objects[ $pagesId ] = '<< /Type /Pages /Kids [' . implode( ' ', array_map( static fn( $i ) => $i . ' 0 R', $pageIds ) ) . '] /Count ' . count( $pageIds ) . ' >>';
-		$objects[ $f1 ]      = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-		$objects[ $f2 ]      = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-		if ( $img ) {
-			$objects[ $img ] = "<< /Type /XObject /Subtype /Image /Width " . $this->logo['w'] . ' /Height ' . $this->logo['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen( $this->logo['data'] ) . " >>\nstream\n" . $this->logo['data'] . "\nendstream";
-		}
-
-		ksort( $objects );
-		$pdf     = "%PDF-1.4\n";
-		$offsets = array();
-		foreach ( $objects as $id => $body ) {
-			$offsets[ $id ] = strlen( $pdf );
-			$pdf .= $id . " 0 obj\n" . $body . "\nendobj\n";
-		}
-		$xref = strlen( $pdf );
-		$max  = max( array_keys( $objects ) ) + 1;
-		$pdf .= "xref\n0 {$max}\n0000000000 65535 f \n";
-		for ( $i = 1; $i < $max; $i++ ) {
-			$pdf .= isset( $offsets[ $i ] ) ? sprintf( "%010d 00000 n \n", $offsets[ $i ] ) : "0000000000 65535 f \n";
-		}
-		$pdf .= "trailer\n<< /Size {$max} /Root {$catalog} 0 R >>\nstartxref\n{$xref}\n%%EOF";
-		return $pdf;
+	private function e( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 	}
 }

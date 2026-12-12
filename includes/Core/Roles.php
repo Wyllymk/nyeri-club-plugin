@@ -91,9 +91,12 @@ final class Roles {
 		);
 	}
 
-	/** Roles that work behind the desk or in the office. */
+	/**
+	 * Club staff roles: the people the club employs.
+	 * The chairman is a member, and the administrator owns the site, so neither is staff.
+	 */
 	public static function staff_roles(): array {
-		return array( self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::CHAIRMAN, self::GENERAL_MANAGER, self::ADMIN );
+		return array( self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::GENERAL_MANAGER );
 	}
 
 	/** Roles the Staff page can give to a new staff account. The chairman is a member, so he is not here. */

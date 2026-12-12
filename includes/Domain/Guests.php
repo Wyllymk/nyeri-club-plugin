@@ -76,9 +76,24 @@ final class Guests {
 			$like  = Db::like( $a['q'] );
 			$pargs = array();
 			$phone = Db::phone_where( 'phone', (string) $a['q'], $pargs );
-			$w[]   = "(first_name LIKE %s OR last_name LIKE %s OR CONCAT(first_name,' ',last_name) LIKE %s OR email LIKE %s OR id_number LIKE %s OR aliases LIKE %s OR notes LIKE %s OR $phone)";
-			array_push( $x, $like, $like, $like, $like, $like, $like, $like );
-			$x = array_merge( $x, $pargs );
+			$by    = (string) ( $a['by'] ?? '' );
+			if ( 'name' === $by ) {
+				$w[] = "(first_name LIKE %s OR last_name LIKE %s OR CONCAT(first_name,' ',last_name) LIKE %s)";
+				array_push( $x, $like, $like, $like );
+			} elseif ( 'phone' === $by ) {
+				$w[] = $phone;
+				$x   = array_merge( $x, $pargs );
+			} elseif ( 'email' === $by ) {
+				$w[] = 'email LIKE %s';
+				$x[] = $like;
+			} elseif ( 'id' === $by ) {
+				$w[] = 'id_number LIKE %s';
+				$x[] = $like;
+			} else {
+				$w[] = "(first_name LIKE %s OR last_name LIKE %s OR CONCAT(first_name,' ',last_name) LIKE %s OR email LIKE %s OR id_number LIKE %s OR aliases LIKE %s OR notes LIKE %s OR $phone)";
+				array_push( $x, $like, $like, $like, $like, $like, $like, $like );
+				$x = array_merge( $x, $pargs );
+			}
 		}
 		if ( ! empty( $a['status'] ) ) {
 			$w[] = 'status = %s';

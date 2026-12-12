@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.7.0
+- **Version:** 2.8.1
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -75,6 +75,31 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.8.1 — 12 December 2026
+
+- Sign in now works behind Cloudflare. Turnstile verification no longer sends the visitor IP, which was the Cloudflare edge node and made every check fail.
+- The Cloudflare widget sits below the password field on the sign in page.
+- The sign in page has a clear, clickable phone number for the club office.
+- GitHub updater token handling is the same in the plugin and the theme.
+
+### 2.8.0 — 12 December 2026
+
+- Every report PDF is now HTML and CSS rendered by dompdf. Long words wrap, the table header
+  repeats on each page, the club logo sits at the top, and the footer carries the page number.
+  The old hand-built writer cut long values and printed only one line per row.
+- New activity trail for a person: what they did, what staff did to their record, the visits they
+  hosted, the visits they made and the flights they played. `GET /activity` serves it and
+  `GET /export/pdf?type=profile` prints a one person profile with the whole trail.
+- Club details in Settings now cover phone, email, website and postal address. They appear on the
+  sign in page, in the footer and at the top of every PDF.
+- The SMS page watches the balance. Set the warning level and a red notice appears when the credit
+  falls below it. Balance and test send still come from SMS Leopard.
+- The chairman is a member and the administrator owns the site, so neither is counted as staff.
+- Member and guest search takes a scope: name, member number, phone, email or identity number.
+- A booking can take one place or the whole flight. The flight closes only when the whole flight
+  is chosen and filled.
+- dompdf is installed in `vendor/`. Run `composer install` after a fresh clone.
 
 ### 2.7.0 — 12 December 2026
 

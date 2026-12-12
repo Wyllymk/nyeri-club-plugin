@@ -54,6 +54,7 @@ final class Settings {
 			),
 			'sms'           => array(
 				'sender_name' => array( 'type' => 'sender' ),
+				'low_balance' => array( 'type' => 'int', 'min' => 0, 'max' => 1000000 ),
 			),
 			'turnstile'     => array(
 				'enabled'  => array( 'type' => 'bool' ),
@@ -83,6 +84,10 @@ final class Settings {
 			'display'       => array(
 				'club_name'     => array( 'type' => 'text', 'max' => 80 ),
 				'support_phone' => array( 'type' => 'text', 'max' => 30 ),
+				'club_phone'    => array( 'type' => 'text', 'max' => 30 ),
+				'club_email'    => array( 'type' => 'text', 'max' => 120 ),
+				'club_address'  => array( 'type' => 'text', 'max' => 200 ),
+				'club_website'  => array( 'type' => 'text', 'max' => 120 ),
 				'logo_id'       => array( 'type' => 'int', 'min' => 0, 'max' => 2147483647 ),
 			),
 		);
@@ -115,7 +120,7 @@ final class Settings {
 				'email_intro_cancelled'  => 'Your tee time is cancelled. Book another slot any time.',
 				'email_intro_reminder'   => 'A reminder for your tee time.',
 			),
-			'sms'           => array( 'sender_name' => 'NYERICLUB' ),
+			'sms'           => array( 'sender_name' => 'NYERICLUB', 'low_balance' => 100 ),
 			'turnstile'     => array( 'enabled' => false, 'site_key' => '' ),
 			'security'      => array(
 				'password_login_enabled' => true,
@@ -128,7 +133,7 @@ final class Settings {
 			),
 			'visitors'      => array( 'max_visits_month' => 4, 'max_visits_year' => 24, 'max_host_guests_day' => 4, 'require_id' => false, 'auto_signout_hour' => 0, 'warn_last_visit' => true ),
 			'retention'     => array( 'audit_days' => 0, 'sms_days' => 0 ),
-			'display'       => array( 'club_name' => 'Nyeri Club', 'support_phone' => '', 'logo_id' => 0 ),
+			'display'       => array( 'club_name' => 'Nyeri Club', 'support_phone' => '', 'club_phone' => '', 'club_email' => '', 'club_address' => '', 'club_website' => '', 'logo_id' => 0 ),
 		);
 	}
 
@@ -239,6 +244,11 @@ final class Settings {
 			'logo'          => Branding::logo_url(),
 			'turnstile'     => Turnstile::active() ? array( 'key' => Turnstile::site_key() ) : null,
 			'support_phone' => $a['display']['support_phone'],
+			'club_phone'    => $a['display']['club_phone'],
+			'club_email'    => $a['display']['club_email'],
+			'club_address'  => $a['display']['club_address'],
+			'club_website'  => $a['display']['club_website'],
+			'sms_low_balance' => (int) $a['sms']['low_balance'],
 			'interval'      => $a['schedule']['interval'],
 			'open_time'     => $a['schedule']['open_time'],
 			'close_time'    => $a['schedule']['close_time'],
