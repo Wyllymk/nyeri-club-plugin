@@ -4,6 +4,8 @@ namespace NCA\Rest;
 use NCA\Core\Clock;
 use NCA\Database\Schema;
 use NCA\Domain\BookingService;
+use NCA\Domain\Guests;
+use NCA\Domain\Visits;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -50,6 +52,43 @@ final class DashboardController extends BaseController {
 				'meta_query'  => array( 'relation' => 'OR', array( 'key' => 'nca_status', 'compare' => 'NOT EXISTS' ), array( 'key' => 'nca_status', 'value' => 'suspended', 'compare' => '!=' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
 			)
 		);
+		// Visitors: the same day, counted in one place with golf.
+		$roster  = Visits::roster( $today );
+		$v       = array( 'expected' => 0, 'inside' => 0, 'waiting' => 0, 'unapproved' => 0, 'suppliers' => 0, 'reciprocal' => 0, 'stays' => 0 );
+		$visits  = array();
+		foreach ( $roster as $row ) {
+			++$v['expected'];
+			if ( $row['in'] && ! $row['out'] ) {
+				++$v['inside'];
+			} elseif ( ! $row['out'] ) {
+				++$v['waiting'];
+			}
+			if ( 'guest' === $row['kind'] && 'unapproved' === $row['status'] ) {
+				++$v['unapproved'];
+			}
+			if ( 'supplier' === $row['kind'] ) {
+				++$v['suppliers'];
+			}
+			if ( 'reciprocal' === $row['kind'] ) {
+				++$v['reciprocal'];
+			}
+			if ( 'stay' === $row['kind'] ) {
+				++$v['stays'];
+			}
+			if ( count( $visits ) < 8 ) {
+				$visits[] = array(
+					'id'     => $row['id'],
+					'kind'   => $row['kind'],
+					'name'   => $row['name'],
+					'detail' => $row['detail'],
+					'status' => $row['status'],
+					'in'     => (bool) $row['in'],
+					'out'    => (bool) $row['out'],
+				);
+			}
+		}
+		$v['register'] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Guests::table() . " WHERE status = 'active'" ); // phpcs:ignore WordPress.DB
+
 		$n       = Schema::t( 'notifications' );
 		$failed  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $n WHERE status='failed' AND created_at > %s", gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB
 		$queued  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $n WHERE status='queued'" ); // phpcs:ignore WordPress.DB
@@ -63,6 +102,8 @@ final class DashboardController extends BaseController {
 				'reciprocal'  => $recip,
 				'members'     => (int) $members->get_total(),
 				'next'        => $next,
+				'visitors'    => $v,
+				'roster'      => $visits,
 				'sms_failed'  => $failed,
 				'queued'      => $queued,
 			)

@@ -49,15 +49,35 @@ final class GuestsController extends BaseController {
 				'orderby'        => 'display_name',
 			)
 		);
-		$out = array();
-		foreach ( $users as $u ) {
+		// Member number, first or last name, or phone also find the host.
+		$by_meta = get_users(
+			array(
+				'role'       => \NCA\Core\Roles::MEMBER,
+				'number'     => 8,
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+					'relation' => 'OR',
+					array( 'key' => 'nca_member_no', 'value' => $q, 'compare' => 'LIKE' ),
+					array( 'key' => 'first_name', 'value' => $q, 'compare' => 'LIKE' ),
+					array( 'key' => 'last_name', 'value' => $q, 'compare' => 'LIKE' ),
+					array( 'key' => 'nca_phone', 'value' => preg_replace( '/\D/', '', $q ) ?: '@@@', 'compare' => 'LIKE' ),
+				),
+			)
+		);
+		$seen = array();
+		$out  = array();
+		foreach ( array_merge( $users, $by_meta ) as $u ) {
+			if ( isset( $seen[ $u->ID ] ) || ! \NCA\Domain\People::is_active( $u->ID ) ) {
+				continue;
+			}
+			$seen[ $u->ID ] = true;
 			$out[] = array(
 				'id'        => $u->ID,
 				'name'      => trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name,
 				'member_no' => (string) get_user_meta( $u->ID, 'nca_member_no', true ),
+				'chairman'  => \NCA\Core\Roles::is_chairman( $u ),
 			);
 		}
-		return $this->out( array( 'items' => $out ) );
+		return $this->out( array( 'items' => array_slice( $out, 0, 8 ) ) );
 	}
 
 	public function get( \WP_REST_Request $r ) {

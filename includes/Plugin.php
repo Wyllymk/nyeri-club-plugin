@@ -61,6 +61,7 @@ final class Plugin {
 			Rest\AccommodationController::class,
 			Rest\ClubsController::class,
 			Rest\VisitorReportsController::class,
+			Rest\ExportController::class,
 		);
 		foreach ( $controllers as $c ) {
 			( new $c() )->register();

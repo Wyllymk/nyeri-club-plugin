@@ -192,7 +192,8 @@ final class Router {
 				'role'  => Roles::is_staff( $user ) ? 'staff' : 'member',
 				'title' => Roles::label( $user ),
 				'avatar' => \NCA\Core\Branding::avatar_url( $user->ID ),
-				'admin' => current_user_can( 'manage_options' ),
+				'admin'    => current_user_can( 'manage_options' ),
+				'courtesy' => current_user_can( 'nca_courtesy_guest' ),
 			);
 		}
 		return $data;

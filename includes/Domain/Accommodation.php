@@ -72,9 +72,12 @@ final class Accommodation {
 		$w = array( '1=1' );
 		$x = array();
 		if ( ! empty( $a['q'] ) ) {
-			$like = Db::like( $a['q'] );
-			$w[]  = "(first_name LIKE %s OR last_name LIKE %s OR phone LIKE %s OR id_number LIKE %s)";
-			array_push( $x, $like, $like, Db::like( Db::phone( $a['q'] ) ), $like );
+			$like  = Db::like( $a['q'] );
+			$pargs = array();
+			$phone = Db::phone_where( 'phone', (string) $a['q'], $pargs );
+			$w[]   = "(first_name LIKE %s OR last_name LIKE %s OR CONCAT(first_name,' ',last_name) LIKE %s OR id_number LIKE %s OR vehicle_reg LIKE %s OR email LIKE %s OR $phone)";
+			array_push( $x, $like, $like, $like, $like, $like, $like );
+			$x = array_merge( $x, $pargs );
 		}
 		$page          = Db::page( $t, implode( ' AND ', $w ), $x, 'id DESC', (int) $a['page'], (int) $a['per_page'] );
 		$page['items'] = array_map( array( __CLASS__, 'guest_payload' ), $page['items'] );
@@ -157,14 +160,23 @@ final class Accommodation {
 			$x[] = $a['status'];
 		}
 		if ( ! empty( $a['q'] ) ) {
-			$like = Db::like( $a['q'] );
-			$ids  = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . self::guests() . " WHERE CONCAT(first_name,' ',last_name) LIKE %s OR phone LIKE %s", $like, Db::like( Db::phone( $a['q'] ) ) ) ); // phpcs:ignore WordPress.DB
-			$w[]  = '(guest_id IN (' . ( $ids ? implode( ',', array_map( 'absint', $ids ) ) : '0' ) . ') OR room_number LIKE %s)';
-			$x[]  = $like;
+			$like  = Db::like( $a['q'] );
+			$pargs = array();
+			$ids   = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . self::guests() . " WHERE CONCAT(first_name,' ',last_name) LIKE %s OR " . Db::phone_where( 'phone', (string) $a['q'], $pargs ), array_merge( array( $like ), $pargs ) ) ); // phpcs:ignore WordPress.DB
+			$w[]   = '(guest_id IN (' . ( $ids ? implode( ',', array_map( 'absint', $ids ) ) : '0' ) . ') OR room_number LIKE %s)';
+			$x[]   = $like;
 		}
 		if ( ! empty( $a['date'] ) && Clock::valid_date( $a['date'] ) ) {
 			$w[] = 'check_in_date <= %s AND (check_out_date IS NULL OR check_out_date >= %s)';
 			array_push( $x, $a['date'], $a['date'] );
+		}
+		if ( ! empty( $a['from'] ) && Clock::valid_date( $a['from'] ) ) {
+			$w[] = 'check_in_date >= %s';
+			$x[] = $a['from'];
+		}
+		if ( ! empty( $a['to'] ) && Clock::valid_date( $a['to'] ) ) {
+			$w[] = 'check_in_date <= %s';
+			$x[] = $a['to'];
 		}
 		$page          = Db::page( $t, implode( ' AND ', $w ), $x, 'check_in_date DESC, id DESC', (int) $a['page'], (int) $a['per_page'] );
 		$page['items'] = array_map( array( __CLASS__, 'stay_payload' ), $page['items'] );

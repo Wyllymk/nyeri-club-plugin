@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.6.0
+- **Version:** 2.7.0
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -75,6 +75,24 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.7.0 — 12 December 2026
+
+- The dashboard shows golf and visitors together: flights, players, open spots and members next
+  to visitors expected, inside, not arrived and waiting for approval, plus who is coming today.
+- Staff page works again. It lists every staff account and registers reception, gate, club admin
+  and general manager. Only the administrator can make a general manager.
+- A member becomes chairman on the Members page. The administrator ticks "Chairman of the club".
+  The chairman keeps his member account and gains the senior rights. Untick to go back to member.
+- A guest visit now needs a host: an active member, or a courtesy host. Courtesy visits are only
+  for the chairman, the general manager and the administrator (new `nca_courtesy_guest` capability).
+- Search finds phone numbers typed in any format, and also matches email, identity number, vehicle,
+  member number, aliases and notes.
+- Branded PDF export at `GET /export/pdf` for members, staff, guests, suppliers, accommodation,
+  reciprocal visitors, tee times, the audit trail and the combined report. The file carries the
+  club logo, the period and page numbers.
+- The visitor report also shows golf numbers for the same period.
+- Roles pick up new capabilities on upgrade, so existing accounts get them without a reset.
 
 ### 2.6.0 — 11 December 2026
 

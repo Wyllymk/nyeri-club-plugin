@@ -36,6 +36,25 @@ final class Db {
 		return '%' . $wpdb->esc_like( $q ) . '%';
 	}
 
+	/**
+	 * A phone search that ignores the way the number was typed.
+	 * 0712 345 678, 254712345678 and +254712345678 all find the same record.
+	 * Adds each value to $args and returns a WHERE part wrapped in brackets.
+	 */
+	public static function phone_where( string $column, string $q, array &$args ): string {
+		$parts = array( $column . ' LIKE %s' );
+		$args[] = self::like( $q );
+		$digits = self::phone( $q );
+		if ( strlen( $digits ) >= 9 ) {
+			$last = substr( $digits, -9 );
+			foreach ( array_unique( array( $digits, '0' . $last, '254' . $last, '+254' . $last, $last ) ) as $v ) {
+				$parts[] = $column . ' LIKE %s';
+				$args[]  = self::like( $v );
+			}
+		}
+		return '(' . implode( ' OR ', $parts ) . ')';
+	}
+
 	public static function now(): string {
 		return current_time( 'mysql' );
 	}

@@ -47,12 +47,21 @@ final class Guests {
 			return array();
 		}
 		$like = Db::like( $q );
-		$phone = Db::phone( $q );
+		$args = array();
+		$sql  = array(
+			"CONCAT(first_name,' ',last_name) LIKE %s",
+			'email LIKE %s',
+			'id_number LIKE %s',
+			'aliases LIKE %s',
+		);
+		$args[] = $like;
+		$args[] = $like;
+		$args[] = $like;
+		$args[] = $like;
+		$sql[]  = Db::phone_where( 'phone', $q, $args );
+		$args[] = max( 1, min( 20, $limit ) );
 		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT * FROM $t WHERE phone = %s OR id_number = %s OR CONCAT(first_name,' ',last_name) LIKE %s OR email LIKE %s ORDER BY updated_at DESC LIMIT %d", // phpcs:ignore WordPress.DB
-				array( $phone, strtoupper( trim( $q ) ), $like, $like, max( 1, min( 20, $limit ) ) )
-			),
+			$wpdb->prepare( 'SELECT * FROM ' . $t . ' WHERE ' . implode( ' OR ', $sql ) . ' ORDER BY updated_at DESC LIMIT %d', $args ), // phpcs:ignore WordPress.DB
 			ARRAY_A
 		);
 		return array_map( array( __CLASS__, 'payload' ), $rows ?: array() );
@@ -64,9 +73,12 @@ final class Guests {
 		$w = array( '1=1' );
 		$x = array();
 		if ( ! empty( $a['q'] ) ) {
-			$like = Db::like( $a['q'] );
-			$w[]  = "(first_name LIKE %s OR last_name LIKE %s OR email LIKE %s OR phone LIKE %s OR id_number LIKE %s)";
-			array_push( $x, $like, $like, $like, Db::like( Db::phone( $a['q'] ) ) ?: $like, $like );
+			$like  = Db::like( $a['q'] );
+			$pargs = array();
+			$phone = Db::phone_where( 'phone', (string) $a['q'], $pargs );
+			$w[]   = "(first_name LIKE %s OR last_name LIKE %s OR CONCAT(first_name,' ',last_name) LIKE %s OR email LIKE %s OR id_number LIKE %s OR aliases LIKE %s OR notes LIKE %s OR $phone)";
+			array_push( $x, $like, $like, $like, $like, $like, $like, $like );
+			$x = array_merge( $x, $pargs );
 		}
 		if ( ! empty( $a['status'] ) ) {
 			$w[] = 'status = %s';

@@ -25,8 +25,10 @@ final class People {
 			'status'        => self::status( $u->ID ),
 			'optout_sms'    => (bool) get_user_meta( $u->ID, 'nca_optout_sms', true ),
 			'optout_email'  => (bool) get_user_meta( $u->ID, 'nca_optout_email', true ),
-			'title'         => Roles::is_staff( $u ) ? Roles::label( $u ) : '',
-			'role'          => in_array( 'administrator', (array) $u->roles, true ) ? 'administrator' : ( Roles::is_staff( $u ) ? 'staff' : 'member' ),
+			'title'         => Roles::is_chairman( $u ) ? 'Chairman' : ( in_array( Roles::MEMBER, (array) $u->roles, true ) ? '' : ( (string) get_user_meta( $u->ID, 'nca_staff_title', true ) ?: Roles::label( $u ) ) ),
+			'chairman'      => Roles::is_chairman( $u ),
+			'role'          => in_array( 'administrator', (array) $u->roles, true ) ? 'administrator' : ( in_array( Roles::MEMBER, (array) $u->roles, true ) ? 'member' : 'staff' ),
+			'staff_role'    => ! in_array( Roles::MEMBER, (array) $u->roles, true ) && ! in_array( 'administrator', (array) $u->roles, true ) ? Roles::primary_role( $u ) : '',
 			'created'       => mysql2date( 'Y-m-d', $u->user_registered ),
 			'avatar'        => \NCA\Core\Branding::avatar_url( $u->ID ),
 			// Accounts made by the club get a random password nobody knows, until the person sets one.

@@ -114,11 +114,23 @@ final class Visits {
 		if ( $existing ) {
 			return new \WP_Error( 'nca_exists', 'This guest already has a visit on ' . $date . '.', array( 'status' => 409, 'visit_id' => $existing ) );
 		}
+		// A guest always belongs to a member, or comes as the guest of the club (courtesy).
 		$host_id  = ! empty( $d['host_id'] ) ? (int) $d['host_id'] : null;
-		if ( $host_id && ! get_userdata( $host_id ) ) {
-			$host_id = null;
+		$host_user = $host_id ? get_userdata( $host_id ) : null;
+		if ( $host_user && ( ! \NCA\Core\Roles::is_member( $host_user ) || ! \NCA\Domain\People::is_active( $host_id ) ) ) {
+			$host_user = null;
 		}
 		$courtesy = mb_substr( sanitize_text_field( (string) ( $d['courtesy'] ?? '' ) ), 0, 191 ) ?: null;
+		if ( $courtesy && ! $actor->has_cap( 'nca_courtesy_guest' ) ) {
+			return new \WP_Error( 'nca_forbidden', 'Only the chairman or the general manager can bring a courtesy guest.', array( 'status' => 403 ) );
+		}
+		if ( ! $host_user && ! $courtesy ) {
+			if ( $host_id ) {
+				return new \WP_Error( 'nca_invalid', 'That host is not an active member.', array( 'status' => 422, 'fields' => array( 'host_id' => 'Pick an active member, or a courtesy host.' ) ) );
+			}
+			return new \WP_Error( 'nca_invalid', 'Pick the member who hosts this guest, or add a courtesy host.', array( 'status' => 422, 'fields' => array( 'host_id' => 'Pick the member who hosts this guest.' ) ) );
+		}
+		$host_id = $host_user ? $host_user->ID : null;
 		$decision = VisitLimits::decide( $guest_id, $host_id, $date );
 		$notes    = trim( sanitize_textarea_field( (string) ( $d['notes'] ?? '' ) ) );
 		if ( $decision['reason'] ) {

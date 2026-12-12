@@ -176,9 +176,53 @@ final class MemberService {
 				self::set_optout( $id, $k, (bool) $in[ $k ], $actor );
 			}
 		}
+		if ( array_key_exists( 'chairman', $in ) && ! self::set_chairman( $id, filter_var( $in['chairman'], FILTER_VALIDATE_BOOLEAN ), $actor ) ) {
+			return new \WP_Error( 'nca_forbidden', 'Only the administrator can make a member chairman.', array( 'status' => 403 ) );
+		}
 		$after = People::member( $id );
 		Logger::log( 'member.updated', 'user', $id, 'Updated member ' . $after['name'], $before, $after );
 		return $after;
+	}
+
+	/**
+	 * A chairman stays a member. The administrator gives him the senior rights.
+	 * Returns false when the person asking is not the administrator.
+	 */
+	public static function set_chairman( int $id, bool $on, \WP_User $actor ): bool {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+		$u = get_userdata( $id );
+		if ( ! $u ) {
+			return true;
+		}
+		$was = Roles::is_chairman( $u );
+		if ( $on === $was ) {
+			return true;
+		}
+		$chair = Roles::caps_for( Roles::CHAIRMAN );
+		$base  = Roles::caps_for( Roles::MEMBER );
+		foreach ( array_keys( $chair ) as $cap ) {
+			if ( $on ) {
+				$u->add_cap( $cap );
+			} elseif ( ! isset( $base[ $cap ] ) ) {
+				$u->remove_cap( $cap );
+			}
+		}
+		if ( $on ) {
+			update_user_meta( $id, 'nca_chairman', 1 );
+		} else {
+			delete_user_meta( $id, 'nca_chairman' );
+		}
+		Logger::log(
+			$on ? 'member.chairman' : 'member.chairman_removed',
+			'user',
+			$id,
+			( $on ? 'Made ' : 'No longer chairman: ' ) . $u->display_name,
+			array( 'chairman' => $was ),
+			array( 'chairman' => $on )
+		);
+		return true;
 	}
 
 	public static function set_optout( int $uid, string $key, bool $value, \WP_User $actor ): void {
@@ -208,7 +252,7 @@ final class MemberService {
 				array( 'key' => 'nca_status', 'value' => 'suspended', 'compare' => '!=' ),
 			);
 		}
-		$base = array( 'role__in' => 'staff' === $role ? array( Roles::STAFF, 'administrator' ) : array( Roles::MEMBER ), 'fields' => 'ID', 'orderby' => 'display_name', 'order' => 'ASC' );
+		$base = array( 'role__in' => 'staff' === $role ? Roles::staff_roles() : array( Roles::MEMBER ), 'fields' => 'ID', 'orderby' => 'display_name', 'order' => 'ASC' );
 		if ( $status_clause ) {
 			$base['meta_query'] = array( $status_clause ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		}
@@ -265,7 +309,19 @@ final class MemberService {
 
 	public static function create_staff( array $in, \WP_User $actor ) {
 		list( $d, $e ) = self::clean( $in, false );
-		$title = sanitize_text_field( $in['title'] ?? '' );
+		$role  = sanitize_key( (string) ( $in['staff_role'] ?? $in['role'] ?? '' ) );
+		$roles = Roles::assignable_staff_roles();
+		if ( '' === $role ) {
+			$role = Roles::CLUB_ADMIN;
+		}
+		if ( ! in_array( $role, $roles, true ) ) {
+			$e['staff_role'] = 'Pick a staff role.';
+		}
+		if ( Roles::GENERAL_MANAGER === $role && ! current_user_can( 'manage_options' ) ) {
+			$e['staff_role'] = 'Only the administrator can make a general manager.';
+		}
+		$labels = Roles::all();
+		$title  = sanitize_text_field( $in['title'] ?? '' ) ?: ( $labels[ $role ] ?? '' );
 		if ( '' === $title ) {
 			$e['title'] = 'Pick or enter a title.';
 		}
@@ -283,7 +339,7 @@ final class MemberService {
 				'first_name'   => $d['first_name'],
 				'last_name'    => $d['last_name'],
 				'display_name' => trim( $d['first_name'] . ' ' . $d['last_name'] ),
-				'role'         => Roles::STAFF,
+				'role'         => $role,
 			)
 		);
 		if ( is_wp_error( $uid ) ) {
@@ -296,7 +352,7 @@ final class MemberService {
 			update_user_meta( $uid, 'nca_member_no', $d['member_no'] );
 		}
 		$user = get_userdata( $uid );
-		Logger::log( 'staff.created', 'user', $uid, 'Created staff ' . $user->display_name . ' (' . $title . ')', null, array( 'email' => $d['email'], 'title' => $title ) );
+		Logger::log( 'staff.created', 'user', $uid, 'Created staff ' . $user->display_name . ' (' . $title . ')', null, array( 'email' => $d['email'], 'title' => $title, 'role' => $role ) );
 		if ( ! array_key_exists( 'send_invite', $in ) || filter_var( $in['send_invite'], FILTER_VALIDATE_BOOLEAN ) ) {
 			Passwordless::send_invite( $user, 'staff' );
 		}
@@ -305,7 +361,7 @@ final class MemberService {
 
 	public static function update_staff( int $id, array $in, \WP_User $actor ) {
 		$u = get_userdata( $id );
-		if ( ! $u || ! in_array( Roles::STAFF, (array) $u->roles, true ) ) {
+		if ( ! $u || ! Roles::is_staff( $u ) || in_array( Roles::MEMBER, (array) $u->roles, true ) ) {
 			return new \WP_Error( 'nca_missing', 'Staff member not found.', array( 'status' => 404 ) );
 		}
 		$before = People::user_payload( $u );
@@ -321,6 +377,18 @@ final class MemberService {
 		update_user_meta( $id, 'nca_phone', $d['phone'] );
 		if ( ! empty( $in['title'] ) ) {
 			update_user_meta( $id, 'nca_staff_title', mb_substr( sanitize_text_field( $in['title'] ), 0, 60 ) );
+		}
+		$new_role = sanitize_key( (string) ( $in['staff_role'] ?? '' ) );
+		if ( '' !== $new_role && $new_role !== Roles::primary_role( $u ) ) {
+			$allowed = Roles::assignable_staff_roles();
+			if ( ! in_array( $new_role, $allowed, true ) ) {
+				return new \WP_Error( 'nca_invalid', 'That role cannot be given here.', array( 'status' => 422, 'fields' => array( 'staff_role' => 'Pick a staff role.' ) ) );
+			}
+			if ( Roles::GENERAL_MANAGER === $new_role && ! current_user_can( 'manage_options' ) ) {
+				return new \WP_Error( 'nca_forbidden', 'Only the administrator can make a general manager.', array( 'status' => 403 ) );
+			}
+			$u->set_role( $new_role );
+			update_user_meta( $id, 'nca_staff_title', Roles::all()[ $new_role ] ?? $new_role );
 		}
 		if ( isset( $in['status'] ) && in_array( $in['status'], array( 'active', 'suspended' ), true ) && $actor->ID !== $id ) {
 			update_user_meta( $id, 'nca_status', $in['status'] );

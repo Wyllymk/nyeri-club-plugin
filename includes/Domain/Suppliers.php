@@ -49,9 +49,12 @@ final class Suppliers {
 		$w = array( '1=1' );
 		$x = array();
 		if ( ! empty( $a['q'] ) ) {
-			$like = Db::like( $a['q'] );
-			$w[]  = "(company_name LIKE %s OR contact_first_name LIKE %s OR contact_last_name LIKE %s OR phone LIKE %s)";
-			array_push( $x, $like, $like, $like, Db::like( Db::phone( $a['q'] ) ) );
+			$like  = Db::like( $a['q'] );
+			$pargs = array();
+			$phone = Db::phone_where( 'phone', (string) $a['q'], $pargs );
+			$w[]   = "(company_name LIKE %s OR contact_first_name LIKE %s OR contact_last_name LIKE %s OR CONCAT(contact_first_name,' ',contact_last_name) LIKE %s OR email LIKE %s OR vehicle_reg LIKE %s OR id_number LIKE %s OR $phone)";
+			array_push( $x, $like, $like, $like, $like, $like, $like, $like );
+			$x = array_merge( $x, $pargs );
 		}
 		if ( ! empty( $a['status'] ) ) {
 			$w[] = 'status = %s';

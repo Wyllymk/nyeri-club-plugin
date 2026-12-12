@@ -50,7 +50,7 @@ final class StaffController extends BaseController {
 
 	public function invite( \WP_REST_Request $r ) {
 		$u = get_userdata( (int) $r['id'] );
-		if ( ! $u || ! in_array( Roles::STAFF, (array) $u->roles, true ) ) {
+		if ( ! $u || ! Roles::is_staff( $u ) ) {
 			return $this->fail( 'nca_missing', 'Staff member not found.', 404 );
 		}
 		Passwordless::send_invite( $u, 'staff' );

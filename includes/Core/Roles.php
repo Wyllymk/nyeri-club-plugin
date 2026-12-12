@@ -8,6 +8,9 @@ defined( 'ABSPATH' ) || exit;
  * Capability names are the contract: every route, page and menu item checks one.
  */
 final class Roles {
+	/** Bump to give existing roles a new capability. */
+	const CAPS_VERSION = '2';
+
 	const MEMBER          = 'member';
 	const RECEPTION       = 'reception';
 	const GATE            = 'gate';
@@ -57,7 +60,7 @@ final class Roles {
 		$senior    = array_merge(
 			self::golf_caps(),
 			self::visitor_caps(),
-			array( 'nca_manage_staff' => true, 'nca_view_audit' => true, 'nca_manage_visitor_settings' => true )
+			array( 'nca_manage_staff' => true, 'nca_view_audit' => true, 'nca_manage_visitor_settings' => true, 'nca_courtesy_guest' => true )
 		);
 
 		switch ( $role ) {
@@ -86,6 +89,25 @@ final class Roles {
 			self::CHAIRMAN        => 'Chairman',
 			self::GENERAL_MANAGER => 'General manager',
 		);
+	}
+
+	/** Roles that work behind the desk or in the office. */
+	public static function staff_roles(): array {
+		return array( self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::CHAIRMAN, self::GENERAL_MANAGER, self::ADMIN );
+	}
+
+	/** Roles the Staff page can give to a new staff account. The chairman is a member, so he is not here. */
+	public static function assignable_staff_roles(): array {
+		return array( self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::GENERAL_MANAGER );
+	}
+
+	/** A member the administrator made chairman. He stays in the member list. */
+	public static function is_chairman( $user ): bool {
+		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
+		if ( ! $user ) {
+			return false;
+		}
+		return in_array( self::CHAIRMAN, (array) $user->roles, true ) || (bool) get_user_meta( $user->ID, 'nca_chairman', true );
 	}
 
 	/** Every capability the app defines. */
@@ -156,6 +178,30 @@ final class Roles {
 
 	public static function init_hooks(): void {
 		add_filter( 'auth_cookie_expiration', array( __CLASS__, 'cookie_expiration' ), 10, 3 );
+		self::sync_caps();
+	}
+
+	/** Give roles that already exist any capability added since they were made. */
+	public static function sync_caps(): void {
+		if ( get_option( 'nca_caps_ver' ) === self::CAPS_VERSION ) {
+			return;
+		}
+		foreach ( self::all() as $role => $label ) {
+			$r = get_role( $role );
+			if ( ! $r ) {
+				continue;
+			}
+			foreach ( array_keys( self::caps_for( $role ) ) as $cap ) {
+				$r->add_cap( $cap );
+			}
+		}
+		$admin = get_role( self::ADMIN );
+		if ( $admin ) {
+			foreach ( array_keys( self::every_cap() ) as $cap ) {
+				$admin->add_cap( $cap );
+			}
+		}
+		update_option( 'nca_caps_ver', self::CAPS_VERSION, true );
 	}
 
 	public static function cookie_expiration( $seconds, $user_id, $remember ) {
@@ -188,6 +234,9 @@ final class Roles {
 	/** The role name that decides the home screen. Senior roles win over the rest. */
 	public static function primary_role( \WP_User $user ): string {
 		$roles = (array) $user->roles;
+		if ( self::is_chairman( $user ) ) {
+			return self::CHAIRMAN;
+		}
 		foreach ( array( self::ADMIN, self::GENERAL_MANAGER, self::CHAIRMAN, self::CLUB_ADMIN, self::RECEPTION, self::GATE, self::MEMBER ) as $role ) {
 			if ( in_array( $role, $roles, true ) ) {
 				return $role;

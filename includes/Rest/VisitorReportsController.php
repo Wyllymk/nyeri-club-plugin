@@ -30,7 +30,9 @@ final class VisitorReportsController extends BaseController {
 	}
 
 	public function summary( \WP_REST_Request $r ) {
-		return $this->out( VisitorReports::summary( (string) $r['from'], (string) $r['to'] ) );
+		$data         = VisitorReports::summary( (string) $r['from'], (string) $r['to'] );
+		$data['golf'] = \NCA\Export\Exporter::golfStats( $data['from'], $data['to'] );
+		return $this->out( $data );
 	}
 
 	public function export( \WP_REST_Request $r ) {
