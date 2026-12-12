@@ -13,12 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Install PHP dependencies
+        run: composer install --no-dev --optimize-autoloader
+
       - name: Build the zip
         run: |
           set -e
           rm -rf build
           mkdir -p build/nyeri-club-plugin
-          rsync -a --exclude '.git' --exclude '.github' --exclude 'vendor' --exclude 'build' ./ build/nyeri-club-plugin/
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'build' ./ build/nyeri-club-plugin/
           cd build
           zip -qr ../nyeri-club-plugin.zip nyeri-club-plugin
           unzip -l ../nyeri-club-plugin.zip | head -20
