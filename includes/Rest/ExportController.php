@@ -22,6 +22,8 @@ final class ExportController extends BaseController {
 					'from' => $date,
 					'to'   => $date,
 					'q'    => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
+					'subject_type' => array( 'type' => 'string', 'default' => '', 'enum' => array( '', 'member', 'staff', 'guest', 'reciprocal' ) ),
+					'subject_id'   => array( 'type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint' ),
 				),
 			)
 		);
@@ -30,7 +32,12 @@ final class ExportController extends BaseController {
 	public function pdf( \WP_REST_Request $r ) {
 		$type = (string) $r['type'];
 		$user = $this->user();
-		if ( ! Exporter::allowed( $type, $user ) ) {
+		$subject_type = (string) $r['subject_type'];
+		$subject_id   = (int) $r['subject_id'];
+		if ( 'profile' === $type && ( '' === $subject_type || $subject_id < 1 ) ) {
+			return $this->fail( 'nca_invalid', 'Pick a person first.', 422 );
+		}
+		if ( ! Exporter::allowed( $type, $user, $subject_type ) ) {
 			return $this->fail( 'nca_forbidden', 'You cannot make this file.', 403 );
 		}
 		if ( $e = $this->limit( 'export_pdf', 40 ) ) {
@@ -42,13 +49,18 @@ final class ExportController extends BaseController {
 				'from' => (string) $r['from'],
 				'to'   => (string) $r['to'],
 				'q'    => (string) $r['q'],
+				'subject_type' => $subject_type,
+				'subject_id'   => $subject_id,
 			)
 		);
 		Logger::log( 'export.pdf', 'report', null, 'Made a PDF of ' . $type . ' records' );
-		$res = new \WP_REST_Response( $file['data'], 200 );
-		$res->header( 'Content-Type', 'application/pdf' );
-		$res->header( 'Content-Disposition', 'attachment; filename="' . $file['filename'] . '"' );
-		$res->header( 'Cache-Control', 'no-store, max-age=0' );
-		return $res;
+		nocache_headers();
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: attachment; filename="' . $file['filename'] . '"' );
+		header( 'Content-Length: ' . strlen( $file['data'] ) );
+		header( 'Cache-Control: no-store, private' );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo $file['data']; // phpcs:ignore WordPress.Security.EscapeOutput
+		exit;
 	}
 }

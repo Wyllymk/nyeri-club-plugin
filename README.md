@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.8.6
+- **Version:** 2.9.0
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -74,6 +74,15 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.0 — 13 December 2026
+
+- Sign in sends one six-digit code by email and by SMS. The email also holds the sign-in link. SMS goes out when a gateway is set and the account has a phone, even if the normal SMS switch is off.
+- A staff account can no longer be given rights above its role. Reception and gate are created from the staff page, and a staff member sees only what the role allows.
+- A profile PDF or CSV follows the permission of the person it is about.
+- Exports are sent as a file with the right type, CSV cells that start with `=` or `+` cannot run as a formula, and CSV export no longer warns on PHP 8.4.
+- The update check no longer keeps a stale release answer.
+- The manifest starts in portrait with the club green `#0f6145` splash.
 
 ### 2.8.6 — 13 December 2026
 

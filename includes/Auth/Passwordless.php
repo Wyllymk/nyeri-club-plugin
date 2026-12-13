@@ -15,12 +15,14 @@ use NCA\Notifications\Queue;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Passwordless sign in. A link goes by email. A six digit code goes by email or SMS.
- * The link opens a confirm screen, so mail scanners that fetch links cannot use up the token.
- * Messages carrying secrets are logged with the secret masked.
+ * Passwordless sign in. The same six digit code goes by email and by SMS.
+ * The email also carries a link. The link opens a confirm screen, so mail
+ * scanners that fetch links cannot use up the token. Messages carrying
+ * secrets are logged with the secret masked.
  */
 final class Passwordless {
-	public static function request( string $identifier, string $channel ): void {
+	/** $channel is kept for older callers. Login now sends to every channel on file. */
+	public static function request( string $identifier, string $channel = 'both' ): void {
 		if ( ! Settings::get( 'security.passwordless_enabled', true ) ) {
 			return;
 		}
@@ -35,23 +37,12 @@ final class Passwordless {
 		if ( ! Security::hit( 'pl:user:' . $user->ID, 4, 10 * MINUTE_IN_SECONDS ) ) {
 			return;
 		}
-		Logger::log( 'auth.link_requested', 'user', $user->ID, 'Asked for a sign in ' . ( 'sms' === $channel ? 'code by SMS' : 'link by email' ), null, null, $user->ID );
+		$phone = Security::phone( (string) get_user_meta( $user->ID, 'nca_phone', true ) );
+		$sms   = '' !== $phone && SmsChannel::gateway()->configured();
+		Logger::log( 'auth.link_requested', 'user', $user->ID, 'Asked for a sign in code by email' . ( $sms ? ' and SMS' : '' ), null, null, $user->ID );
 		$mins  = (int) Settings::get( 'security.magic_minutes', 15 );
-		$issue = self::issue( $user->ID, 'sms' === $channel ? 'sms' : 'email', $mins );
+		$issue = self::issue( $user->ID, $sms ? 'both' : 'email', $mins );
 
-		if ( 'sms' === $channel ) {
-			if ( ! Settings::get( 'notifications.sms_enabled', false ) || ! SmsChannel::gateway()->configured() ) {
-				return;
-			}
-			$phone = Security::phone( (string) get_user_meta( $user->ID, 'nca_phone', true ) );
-			if ( '' === $phone ) {
-				return;
-			}
-			$text = 'Nyeri Club sign in code: ' . $issue['code'] . '. It expires in ' . $mins . ' minutes. Do not share it.';
-			$res  = SmsChannel::send_raw( $phone, $text );
-			self::log_row( $user->ID, 'sms', $phone, 'login_code', 'Nyeri Club sign in code: ******', $res );
-			return;
-		}
 		$res = EmailChannel::deliver(
 			$user->user_email,
 			'magic_link',
@@ -62,7 +53,13 @@ final class Passwordless {
 				'minutes' => $mins,
 			)
 		);
-		self::log_row( $user->ID, 'email', $user->user_email, 'login_link', 'Sign in link sent', $res );
+		self::log_row( $user->ID, 'email', $user->user_email, 'login_link', 'Sign in link and code sent', $res );
+
+		if ( $sms ) {
+			$text = 'Nyeri Club sign in code: ' . $issue['code'] . '. It expires in ' . $mins . ' minutes. Do not share it.';
+			$res  = SmsChannel::send_raw( $phone, $text );
+			self::log_row( $user->ID, 'sms', $phone, 'login_code', 'Nyeri Club sign in code: ******', $res );
+		}
 	}
 
 	public static function send_invite( \WP_User $user, string $kind ): void {

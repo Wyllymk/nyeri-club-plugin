@@ -35,21 +35,30 @@ final class VisitorReportsController extends BaseController {
 		return $this->out( $data );
 	}
 
+	/** Stop a name or note from running as a formula in a spreadsheet. */
+	private static function csv_cell( $value ): string {
+		$text = (string) ( null === $value ? '' : $value );
+		return preg_match( '/^[=+\-@\t\r]/', $text ) ? "'" . $text : $text;
+	}
+
 	public function export( \WP_REST_Request $r ) {
 		$data = VisitorReports::export( (string) $r['type'], (string) $r['from'], (string) $r['to'] );
 		$fh   = fopen( 'php://temp', 'r+' );
-		fputcsv( $fh, $data['head'] );
+		fputcsv( $fh, array_map( array( __CLASS__, 'csv_cell' ), $data['head'] ), ',', '"', '' );
 		foreach ( $data['rows'] as $row ) {
-			fputcsv( $fh, $row );
+			fputcsv( $fh, array_map( array( __CLASS__, 'csv_cell' ), $row ), ',', '"', '' );
 		}
 		rewind( $fh );
 		$csv = stream_get_contents( $fh );
 		fclose( $fh );
 		Logger::log( 'visitors.exported', 'report', null, 'Exported ' . $r['type'] . ' visitor records' );
-		$res = new \WP_REST_Response( $csv, 200 );
-		$res->header( 'Content-Type', 'text/csv; charset=utf-8' );
-		$res->header( 'Content-Disposition', 'attachment; filename="nyeri-club-' . $r['type'] . '-' . gmdate( 'Ymd' ) . '.csv"' );
-		$res->header( 'Cache-Control', 'no-store, max-age=0' );
-		return $res;
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="nyeri-club-' . $r['type'] . '-' . gmdate( 'Ymd' ) . '.csv"' );
+		header( 'Content-Length: ' . strlen( $csv ) );
+		header( 'Cache-Control: no-store, private' );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput
+		exit;
 	}
 }

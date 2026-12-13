@@ -34,7 +34,7 @@ final class StaffController extends BaseController {
 
 	public function get( \WP_REST_Request $r ) {
 		$u = get_userdata( (int) $r['id'] );
-		if ( ! $u || ! Roles::is_staff( $u ) ) {
+		if ( ! $u || ! Roles::is_staff_role( $u ) ) {
 			return $this->fail( 'nca_missing', 'Staff member not found.', 404 );
 		}
 		return $this->out( People::user_payload( $u ) );
@@ -50,7 +50,7 @@ final class StaffController extends BaseController {
 
 	public function invite( \WP_REST_Request $r ) {
 		$u = get_userdata( (int) $r['id'] );
-		if ( ! $u || ! Roles::is_staff( $u ) ) {
+		if ( ! $u || ! Roles::is_staff_role( $u ) ) {
 			return $this->fail( 'nca_missing', 'Staff member not found.', 404 );
 		}
 		Passwordless::send_invite( $u, 'staff' );

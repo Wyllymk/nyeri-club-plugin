@@ -235,6 +235,15 @@ final class Roles {
 		return $user && $user->has_cap( 'nca_book_for_others' );
 	}
 
+	/** A staff account, including reception and gate, who cannot book for others. */
+	public static function is_staff_role( $user ): bool {
+		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
+		if ( ! $user ) {
+			return false;
+		}
+		return (bool) array_intersect( self::staff_roles(), (array) $user->roles );
+	}
+
 	/** Desk and gate work. */
 	public static function is_desk( $user ): bool {
 		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );

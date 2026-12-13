@@ -380,8 +380,12 @@ final class MemberService {
 
 	public static function update_staff( int $id, array $in, \WP_User $actor ) {
 		$u = get_userdata( $id );
-		if ( ! $u || ! Roles::is_staff( $u ) || in_array( Roles::MEMBER, (array) $u->roles, true ) ) {
+		if ( ! $u || ! Roles::is_staff_role( $u ) ) {
 			return new \WP_Error( 'nca_missing', 'Staff member not found.', array( 'status' => 404 ) );
+		}
+		// A club manager must not demote or suspend a general manager.
+		if ( ( in_array( 'administrator', (array) $u->roles, true ) || in_array( Roles::GENERAL_MANAGER, (array) $u->roles, true ) ) && ! current_user_can( 'manage_options' ) ) {
+			return new \WP_Error( 'nca_forbidden', 'Only an administrator can change this account.', array( 'status' => 403 ) );
 		}
 		$before = People::user_payload( $u );
 		$merged = array_merge( $before, array_intersect_key( $in, $before ) );

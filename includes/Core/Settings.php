@@ -280,6 +280,7 @@ final class Settings {
 			'passwordless'  => (bool) $a['security']['passwordless_enabled'],
 			'password'      => (bool) $a['security']['password_login_enabled'],
 			'sms_enabled'   => (bool) $a['notifications']['sms_enabled'] && \NCA\Notifications\Channels\SmsChannel::gateway()->configured(),
+			'sms_login'     => \NCA\Notifications\Channels\SmsChannel::gateway()->configured(),
 			'email_enabled' => (bool) $a['notifications']['email_enabled'],
 			'visitors'      => array(
 				'max_month'  => (int) $a['visitors']['max_visits_month'],

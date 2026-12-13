@@ -19,9 +19,15 @@ final class Exporter {
 	const TYPES = array( 'members', 'staff', 'guests', 'suppliers', 'accommodation', 'reciprocal', 'audit', 'tee-times', 'visitors', 'profile' );
 
 	/** True when this user may make a file of this kind. */
-	public static function allowed( string $type, \WP_User $user ): bool {
+	public static function allowed( string $type, \WP_User $user, string $subject_type = '' ): bool {
 		if ( ! in_array( $type, self::TYPES, true ) ) {
 			return false;
+		}
+		if ( 'profile' === $type ) {
+			if ( in_array( $subject_type, array( 'member', 'staff' ), true ) ) {
+				return $user->has_cap( 'nca_manage_members' );
+			}
+			return in_array( $subject_type, array( 'guest', 'reciprocal' ), true ) && $user->has_cap( 'nca_view_visitors' );
 		}
 		if ( 'members' === $type || 'staff' === $type ) {
 			return $user->has_cap( 'nca_manage_members' );
@@ -34,9 +40,6 @@ final class Exporter {
 		}
 		if ( 'tee-times' === $type ) {
 			return $user->has_cap( 'nca_view_sheet' );
-		}
-		if ( 'profile' === $type ) {
-			return $user->has_cap( 'nca_manage_members' ) || $user->has_cap( 'nca_view_visitors' );
 		}
 		return $user->has_cap( 'nca_export' ) || $user->has_cap( 'manage_options' );
 	}

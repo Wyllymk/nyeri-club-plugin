@@ -35,6 +35,7 @@ final class Updater {
 			return;
 		}
 		delete_site_transient( 'update_plugins' );
+		delete_transient( self::CACHE );
 	}
 
 	public static function repo(): string {
@@ -62,8 +63,13 @@ final class Updater {
 	public static function release( bool $fresh = false ): ?array {
 		if ( ! $fresh ) {
 			$hit = get_transient( self::CACHE );
-			if ( is_array( $hit ) && isset( $hit['version'] ) ) {
-				return $hit;
+			if ( is_array( $hit ) ) {
+				if ( isset( $hit['version'] ) ) {
+					return $hit;
+				}
+				if ( ! empty( $hit['error'] ) ) {
+					return null;
+				}
 			}
 		}
 		$res = wp_remote_get(
@@ -116,8 +122,8 @@ final class Updater {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
-		// Ask GitHub again on every update check, so a new release appears at once.
-		$rel = self::release( true );
+		// A new release appears when the Plugins or Updates screen clears the cache.
+		$rel = self::release();
 		if ( ! $rel || empty( $rel['asset'] ) || ! version_compare( NCA_VERSION, $rel['version'], '<' ) ) {
 			return $transient;
 		}

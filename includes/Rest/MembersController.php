@@ -71,7 +71,7 @@ final class MembersController extends BaseController {
 	/** Staff set pictures for members and other staff. Only an administrator changes an administrator. */
 	private function target( int $id ) {
 		$u = get_userdata( $id );
-		if ( ! $u || ( ! \NCA\Core\Roles::is_staff( $u ) && ! \NCA\Core\Roles::is_member( $u ) ) ) {
+		if ( ! $u || ( ! \NCA\Core\Roles::is_staff_role( $u ) && ! \NCA\Core\Roles::is_member( $u ) ) ) {
 			return $this->fail( 'nca_missing', 'Person not found.', 404 );
 		}
 		if ( in_array( 'administrator', (array) $u->roles, true ) && ! current_user_can( 'manage_options' ) ) {

@@ -42,9 +42,8 @@ final class AuthController extends BaseController {
 		if ( is_wp_error( $c ) ) {
 			return $c;
 		}
-		$channel = isset( $b['channel'] ) && 'sms' === $b['channel'] ? 'sms' : 'email';
-		Passwordless::request( (string) ( $b['identifier'] ?? '' ), $channel );
-		return $this->out( array( 'ok' => true, 'message' => 'sms' === $channel ? 'If the account has a phone number, a code is on its way.' : 'If the account exists, a sign in link and code are on their way.' ) );
+		Passwordless::request( (string) ( $b['identifier'] ?? '' ) );
+		return $this->out( array( 'ok' => true, 'message' => 'If the account exists, a sign in code is on its way to the contact details on file.' ) );
 	}
 
 	public function code( \WP_REST_Request $r ) {
