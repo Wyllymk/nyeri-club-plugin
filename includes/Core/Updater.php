@@ -23,6 +23,7 @@ final class Updater {
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
 		add_action( 'load-update-core.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'load-plugins.php', array( __CLASS__, 'refresh_check' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'token_notice' ) );
 	}
 
 	/** Drop a stale WordPress update cache, so the Plugins and Updates screens ask GitHub again. */
@@ -36,6 +37,14 @@ final class Updater {
 		}
 		delete_site_transient( 'update_plugins' );
 		delete_transient( self::CACHE );
+	}
+
+	/** Say why updates cannot be checked, instead of failing in silence. */
+	public static function token_notice(): void {
+		if ( ! current_user_can( 'update_plugins' ) || '' !== self::token() ) {
+			return;
+		}
+		echo '<div class="notice notice-warning"><p><strong>Nyeri Club App updates:</strong> add <code>define( \'NCA_GITHUB_TOKEN\', \'github_pat_...\' );</code> to wp-config.php so WordPress can read the private GitHub releases.</p></div>';
 	}
 
 	public static function repo(): string {
@@ -155,8 +164,8 @@ final class Updater {
 			'name'          => 'Nyeri Club App',
 			'slug'          => self::SLUG,
 			'version'       => $rel['version'],
-			'author'        => '<a href="https://app.nyericlub.co.ke">Wilson Mbuthia</a>',
-			'homepage'      => 'https://app.nyericlub.co.ke',
+			'author'        => '<a href="https://wilsondevops.com">Wilson Mbuthia</a>',
+			'homepage'      => 'https://wilsondevops.com',
 			'download_link' => self::package_url( $rel['version'] ),
 			'last_updated'  => $rel['date'],
 			'requires'      => '6.4',
