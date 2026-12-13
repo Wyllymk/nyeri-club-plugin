@@ -30,8 +30,11 @@ final class Manifest {
 			'orientation'      => 'portrait',
 			'background_color' => '#0f6145',
 			'theme_color'      => '#0f6145',
+			// A maskable icon at every size: Android pads a plain icon with a white plate and a ring shows
+			// on the splash and the home screen. A maskable icon keeps the club green to the edge.
 			'icons'            => array(
 				array( 'src' => $icon( 'icon-192.png' ), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any' ),
+				array( 'src' => $icon( 'icon-192-maskable.png' ), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable' ),
 				array( 'src' => $icon( 'icon-512.png' ), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any' ),
 				array( 'src' => $icon( 'icon-maskable-512.png' ), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
 			),

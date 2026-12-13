@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.0
+- **Version:** 2.9.1
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -74,6 +74,10 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.1 — 13 December 2026
+
+- The manifest now lists a maskable icon at 192px and at 512px. Android padded the plain icon with a white plate, which showed as a ring on the splash screen and on the home screen icon.
 
 ### 2.9.0 — 13 December 2026
 
