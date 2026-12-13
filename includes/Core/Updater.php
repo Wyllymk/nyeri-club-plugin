@@ -21,6 +21,20 @@ final class Updater {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'info' ), 10, 3 );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+		add_action( 'load-update-core.php', array( __CLASS__, 'refresh_check' ) );
+		add_action( 'load-plugins.php', array( __CLASS__, 'refresh_check' ) );
+	}
+
+	/** Drop a stale WordPress update cache, so the Plugins and Updates screens ask GitHub again. */
+	public static function refresh_check(): void {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
+		$t = get_site_transient( 'update_plugins' );
+		if ( is_object( $t ) && ! empty( $t->last_checked ) && ( time() - (int) $t->last_checked ) < 5 * MINUTE_IN_SECONDS ) {
+			return;
+		}
+		delete_site_transient( 'update_plugins' );
 	}
 
 	public static function repo(): string {
@@ -102,7 +116,8 @@ final class Updater {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
-		$rel = self::release();
+		// Ask GitHub again on every update check, so a new release appears at once.
+		$rel = self::release( true );
 		if ( ! $rel || empty( $rel['asset'] ) || ! version_compare( NCA_VERSION, $rel['version'], '<' ) ) {
 			return $transient;
 		}

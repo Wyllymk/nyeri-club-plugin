@@ -40,7 +40,7 @@ final class UpdateEndpoint {
 			exit( 'Forbidden' );
 		}
 
-		$rel = Updater::release();
+		$rel = Updater::release( true );
 		if ( ! $rel || empty( $rel['asset'] ) || version_compare( $rel['version'], $v, '<' ) ) {
 			status_header( 404 );
 			exit( 'Not found' );

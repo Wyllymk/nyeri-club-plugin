@@ -225,10 +225,20 @@ final class VmsImporter {
 			}
 
 			if ( in_array( 'chairman', (array) $u->roles, true ) ) {
+				// The chairman is a member who carries the chairman flag, not a staff role.
+				if ( ! in_array( Roles::MEMBER, (array) $u->roles, true ) ) {
+					$u->set_role( Roles::MEMBER );
+				}
 				if ( ! get_user_meta( $u->ID, 'nca_chairman', true ) ) {
 					update_user_meta( $u->ID, 'nca_chairman', 1 );
-					$touched = true;
 				}
+				$member_caps = Roles::caps_for( Roles::MEMBER );
+				foreach ( array_keys( Roles::caps_for( Roles::CHAIRMAN ) ) as $cap ) {
+					if ( ! isset( $member_caps[ $cap ] ) ) {
+						$u->add_cap( $cap );
+					}
+				}
+				$touched = true;
 			}
 
 			$role = Roles::primary_role( $u );

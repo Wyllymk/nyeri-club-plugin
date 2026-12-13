@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.8.4
+- **Version:** 2.8.6
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -34,8 +34,7 @@ define( 'NCA_GITHUB_TOKEN', 'github_pat_...' );
 The token stays on the server. WordPress asks this site for the zip, and this site
 fetches it from GitHub with the token. The link is signed and tied to a version.
 
-Clear the check by deleting the transient `nca_release_plugin` if you push a release
-and want the update screen to see it at once.
+The update screen asks GitHub on every check, so a new release appears at once.
 
 ## Release a new version
 
@@ -75,6 +74,13 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.8.6 — 13 December 2026
+
+- The update check asks GitHub on every run, so a new release shows at once.
+- The chairman stays a member and is not a staff role. The general manager or administrator can make a member chairman and change him back.
+- The VMS importer moves an old chairman account to the member role and keeps the chairman flag.
+- Emails, SMS defaults, the manifest and the test message now describe the Nyeri Club app for golf and visitor management. Saved sites get the old default wording replaced once.
 
 ### 2.8.4 — 12 December 2026
 

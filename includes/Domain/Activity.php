@@ -86,23 +86,45 @@ final class Activity {
 		$items = array();
 
 		// 1. The audit trail: what they did, and what others did to their record.
-		$t   = Schema::t( 'audit_log' );
+		// A guest or reciprocal member is not a WordPress user, so their trail is
+		// only the entries written against their own record. Matching by user id
+		// would pull in unrelated work done by a user who happens to share the
+		// same numeric id.
+		$t       = Schema::t( 'audit_log' );
+		$is_user = in_array( $type, array( 'member', 'staff' ), true );
+		if ( $is_user ) {
+			$where = "( user_id=%d OR ( object_type=%s AND object_id=%d ) )";
+			$args  = array( $id, $type, $id );
+		} else {
+			$where = "( object_type=%s AND object_id=%d )";
+			$args  = array( $type, $id );
+		}
+		$args[] = $limit;
 		$sql = $wpdb->prepare(
-			"SELECT id,user_id,action,object_type,object_id,summary,created_at FROM $t WHERE ( user_id=%d OR (object_type=%s AND object_id=%d) ) AND action NOT LIKE 'ui.%%' AND action NOT LIKE 'page.%%' AND action NOT LIKE 'booking.%%' ORDER BY id DESC LIMIT %d", // phpcs:ignore WordPress.DB
-			$id,
-			$type,
-			$id,
-			$limit
+			"SELECT id,user_id,action,object_type,object_id,summary,created_at FROM $t WHERE $where AND action NOT LIKE 'ui.%%' AND action NOT LIKE 'page.%%' AND action NOT LIKE 'booking.%%' ORDER BY id DESC LIMIT %d", // phpcs:ignore WordPress.DB
+			...$args
 		);
 		foreach ( $wpdb->get_results( $sql, ARRAY_A ) ?: array() as $r ) { // phpcs:ignore WordPress.DB
-			$actor = (int) $r['user_id'];
-			$who   = $actor === $id ? '' : ( $actor ? self::user_name( $actor ) . ' did this: ' : 'The system did this: ' );
+			$actor    = (int) $r['user_id'];
+			$is_user  = in_array( $type, array( 'member', 'staff' ), true );
+			// Guests and reciprocal members never act, so their trail always names
+			// who did it. Members and staff keep the short form for their own acts.
+			if ( ! $is_user || $actor !== $id ) {
+				$who = $actor ? self::user_name( $actor ) . ' did this: ' : 'The system did this: ';
+			} else {
+				$who = '';
+			}
+			if ( $is_user ) {
+				$detail = $who . (string) $r['summary'];
+			} else {
+				$detail = (string) $r['summary'] . ( $actor ? ' by ' . self::user_name( $actor ) : ' by the system' );
+			}
 			$items[] = array(
 				'at'     => (string) $r['created_at'],
 				'icon'   => self::icon( (string) $r['action'] ),
 				'kind'   => self::action_kind( (string) $r['action'] ),
 				'title'  => self::action_title( (string) $r['action'] ),
-				'detail' => $who . (string) $r['summary'],
+				'detail' => $detail,
 			);
 		}
 
@@ -208,7 +230,7 @@ final class Activity {
 			'member.chairman'         => 'Made chairman',
 			'member.chairman_removed' => 'No longer chairman',
 			'profile.updated'         => 'Profile updated',
-			'profile.phone'           => 'Phone changed',
+			'profile.phone'           => 'Phone number changed',
 			'profile.password'        => 'Password changed',
 			'profile.avatar'          => 'Picture changed',
 			'guest.created'           => 'Guest added',

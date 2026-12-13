@@ -14,11 +14,15 @@ final class Manifest {
 		if ( 'manifest' !== get_query_var( 'nca_asset' ) ) {
 			return;
 		}
-		$icon = static fn( string $f ) => esc_url_raw( get_theme_file_uri( 'assets/icons/' . $f ) );
+		$icon = static function ( string $f ): string {
+			$path = get_theme_file_path( 'assets/icons/' . $f );
+			$ver  = $path && file_exists( $path ) ? (string) filemtime( $path ) : '';
+			return esc_url_raw( get_theme_file_uri( 'assets/icons/' . $f ) . ( $ver ? '?v=' . $ver : '' ) );
+		};
 		$data = array(
 			'name'             => 'Nyeri Club App',
 			'short_name'       => 'Nyeri Club',
-			'description'      => 'Tee times, guests and the gate desk at ' . Settings::get( 'display.club_name', 'Nyeri Club' ) . '.',
+			'description'      => 'The ' . Settings::get( 'display.club_name', 'Nyeri Club' ) . ' app: tee times, guest visits, the gate desk and club records.',
 			'id'               => '/',
 			'start_url'        => '/?source=pwa',
 			'scope'            => '/',
@@ -38,7 +42,7 @@ final class Manifest {
 		);
 		nocache_headers();
 		header( 'Content-Type: application/manifest+json; charset=utf-8' );
-		header( 'Cache-Control: public, max-age=86400' );
+		header( 'Cache-Control: public, max-age=300' );
 		echo wp_json_encode( $data, JSON_UNESCAPED_SLASHES );
 		exit;
 	}

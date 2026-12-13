@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Roles {
 	/** Bump to give existing roles a new capability. */
-	const CAPS_VERSION = '2';
+	const CAPS_VERSION = '3';
 
 	const MEMBER          = 'member';
 	const RECEPTION       = 'reception';
@@ -148,7 +148,7 @@ final class Roles {
 			'member'          => self::MEMBER,
 			'reception'       => self::RECEPTION,
 			'gate'            => self::GATE,
-			'chairman'        => self::CHAIRMAN,
+			'chairman'        => self::MEMBER,
 			'general_manager' => self::GENERAL_MANAGER,
 			'administrator'   => self::ADMIN,
 		);
@@ -160,11 +160,12 @@ final class Roles {
 		$changed = 0;
 		foreach ( get_users( array( 'fields' => 'all' ) ) as $user ) {
 			$roles = (array) $user->roles;
+			$was_chairman = in_array( 'chairman', $roles, true );
 			$new   = array();
 			foreach ( $roles as $role ) {
 				$new[] = $map[ $role ] ?? $role;
 			}
-			if ( $new === $roles ) {
+			if ( $new === $roles && ! $was_chairman ) {
 				continue;
 			}
 			$primary = array_shift( $new );
@@ -172,6 +173,15 @@ final class Roles {
 				$user->set_role( $primary );
 				foreach ( $new as $extra ) {
 					$user->add_role( $extra );
+				}
+				if ( $was_chairman ) {
+					update_user_meta( $user->ID, 'nca_chairman', 1 );
+					$member_caps = self::caps_for( self::MEMBER );
+					foreach ( array_keys( self::caps_for( self::CHAIRMAN ) ) as $cap ) {
+						if ( ! isset( $member_caps[ $cap ] ) ) {
+							$user->add_cap( $cap );
+						}
+					}
 				}
 				++$changed;
 			}
@@ -205,6 +215,8 @@ final class Roles {
 			}
 		}
 		update_option( 'nca_caps_ver', self::CAPS_VERSION, true );
+		// Once: turn any old chairman-role account into a member with the chairman flag.
+		self::migrate_accounts();
 	}
 
 	public static function cookie_expiration( $seconds, $user_id, $remember ) {

@@ -55,7 +55,7 @@ final class EmailChannel {
 
 	public static function deliver( string $to, string $event, array $vars ): array {
 		$mail     = self::render( $event, $vars );
-		$from     = (string) Settings::get( 'notifications.email_from_name', 'Nyeri Club Golf' );
+		$from     = (string) Settings::get( 'notifications.email_from_name', 'Nyeri Club' );
 		$headers  = array( 'Content-Type: text/html; charset=UTF-8' );
 		$domain   = wp_parse_url( home_url(), PHP_URL_HOST );
 		$headers[] = 'From: ' . $from . ' <no-reply@' . $domain . '>';

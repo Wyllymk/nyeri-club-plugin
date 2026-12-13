@@ -6,6 +6,7 @@ use NCA\Audit\Logger;
 use NCA\Audit\RestAudit;
 use NCA\Auth\AppTokens;
 use NCA\Core\Roles;
+use NCA\Core\Settings;
 use NCA\Core\Updater;
 use NCA\Database\Schema;
 use NCA\Frontend\AdminBarGuard;
@@ -22,6 +23,7 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 	public static function boot(): void {
 		Schema::maybe_upgrade();
+		Settings::migrate_copy();
 
 		Router::init();
 		Manifest::init();

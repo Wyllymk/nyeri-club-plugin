@@ -8,5 +8,5 @@ return array(
 	'card'      => true,
 	'cta_url'   => $vars['url'],
 	'cta_label' => 'View booking',
-	'note'      => 'Plans changed? Cancel or move your slot from the booking page before the cut off. Cancel by ' . $vars['cancel_by'] . '.',
+	'note'      => 'Plans changed? Cancel or move your tee time in the app before the cut off. Cancel by ' . $vars['cancel_by'] . '.',
 );

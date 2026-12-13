@@ -177,7 +177,7 @@ final class MemberService {
 			}
 		}
 		if ( array_key_exists( 'chairman', $in ) && ! self::set_chairman( $id, filter_var( $in['chairman'], FILTER_VALIDATE_BOOLEAN ), $actor ) ) {
-			return new \WP_Error( 'nca_forbidden', 'Only the administrator can make a member chairman.', array( 'status' => 403 ) );
+			return new \WP_Error( 'nca_forbidden', 'Only the administrator or the general manager can change the chairman.', array( 'status' => 403 ) );
 		}
 		$after = People::member( $id );
 		Logger::log( 'member.updated', 'user', $id, 'Updated member ' . $after['name'], $before, $after );
@@ -185,11 +185,11 @@ final class MemberService {
 	}
 
 	/**
-	 * A chairman stays a member. The administrator gives him the senior rights.
-	 * Returns false when the person asking is not the administrator.
+	 * A chairman stays a member. The administrator or the general manager gives him the senior rights.
+	 * Returns false when the person asking may not change the chairman.
 	 */
 	public static function set_chairman( int $id, bool $on, \WP_User $actor ): bool {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) && ! in_array( Roles::GENERAL_MANAGER, (array) $actor->roles, true ) ) {
 			return false;
 		}
 		$u = get_userdata( $id );

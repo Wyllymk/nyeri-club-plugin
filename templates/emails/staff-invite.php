@@ -1,10 +1,10 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 return array(
-	'subject'   => 'Your ' . $vars['club'] . ' golf admin account',
+	'subject'   => 'Your ' . $vars['club'] . ' staff account',
 	'preheader' => 'Your staff account is ready.',
 	'title'     => 'Your staff account is ready',
-	'intro'     => 'The club added you as ' . ( $vars['title'] ?: 'golf admin' ) . '. You manage the tee sheet, members and settings. Tap the button to sign in.',
+	'intro'     => 'The club added you as ' . ( $vars['title'] ?: 'club admin' ) . '. You manage tee times, guests, the front desk, members and settings. Tap the button to sign in.',
 	'card'      => false,
 	'cta_url'   => $vars['link'],
 	'cta_label' => 'Open staff area',

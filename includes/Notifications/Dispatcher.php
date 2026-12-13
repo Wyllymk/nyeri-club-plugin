@@ -177,7 +177,7 @@ final class Dispatcher {
 			case 'cancelled':
 				return 'Tee time cancelled: ' . $ctx['date'] . ', ' . $ctx['time'];
 			case 'reminder':
-				return 'Reminder: golf ' . $ctx['when'] . ' at ' . $ctx['time'];
+				return 'Reminder: tee time ' . $ctx['when'] . ' at ' . $ctx['time'];
 			default:
 				return 'Tee time confirmed: ' . $ctx['date'] . ', ' . $ctx['time'];
 		}

@@ -33,7 +33,7 @@ final class SmsController extends BaseController {
 		if ( ! Security::hit( 'sms-test:' . get_current_user_id(), 5, HOUR_IN_SECONDS ) ) {
 			return $this->fail( 'nca_limit', 'Test limit reached. Try again in an hour.', 429 );
 		}
-		$text = 'Nyeri Club Golf: this is a test message from your booking system.';
+		$text = 'This is a test message from the Nyeri Club app.';
 		$res  = SmsChannel::send_raw( $phone, $text );
 		Queue::add(
 			array(

@@ -1,7 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 return array(
-	'subject'   => 'Reminder: golf ' . $vars['when'] . ' at ' . $vars['time'],
+	'subject'   => 'Reminder: tee time ' . $vars['when'] . ' at ' . $vars['time'],
 	'preheader' => 'Tee off ' . $vars['when'] . ' at ' . $vars['time'] . '.',
 	'title'     => 'Tee off ' . $vars['when'] . ' at ' . $vars['time'],
 	'intro'     => ! empty( $vars['intro'] ) ? $vars['intro'] : 'A reminder for your tee time.',

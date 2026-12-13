@@ -3,7 +3,7 @@ defined( 'ABSPATH' ) || exit;
 return array(
 	'subject'   => 'Your ' . $vars['club'] . ' sign in link',
 	'preheader' => 'Tap the button to sign in. It expires in ' . $vars['minutes'] . ' minutes.',
-	'title'     => 'Sign in to ' . $vars['club'] . ' Golf',
+	'title'     => 'Sign in to the ' . $vars['club'] . ' app',
 	'intro'     => 'Tap the button to sign in. The link works once and expires in ' . $vars['minutes'] . ' minutes.',
 	'card'      => false,
 	'code'      => $vars['code'],

@@ -109,11 +109,11 @@ final class Settings {
 				'back9_reminder_minutes' => 45,
 				'quiet_start'            => '21:00',
 				'quiet_end'              => '05:00',
-				'email_from_name'        => 'Nyeri Club Golf',
-				'sms_confirmed'          => '{club}: Golf booked {date}, {time}. Players: {players}. {back9}Cancel by {cancel_by}.',
-				'sms_reminder'           => '{club}: Golf {when} at {time} with {players}. {back9}',
-				'sms_moved'              => '{club}: Your golf booking moved to {date}, {time}. {back9}',
-				'sms_cancelled'          => '{club}: Your golf booking for {date}, {time} is cancelled.',
+				'email_from_name'        => 'Nyeri Club',
+				'sms_confirmed'          => '{club}: Tee time booked {date}, {time}. Players: {players}. {back9}Cancel by {cancel_by}.',
+				'sms_reminder'           => '{club}: Tee time {when} at {time} with {players}. {back9}',
+				'sms_moved'              => '{club}: Your tee time moved to {date}, {time}. {back9}',
+				'sms_cancelled'          => '{club}: Your tee time on {date}, {time} is cancelled.',
 				'sms_back9'              => '{club}: Back 9 starts at {time}. Players: {players}.',
 				'email_intro_confirmed'  => 'Your tee time is confirmed. See you on the course.',
 				'email_intro_moved'      => 'Your tee time has moved. The new time is below.',
@@ -226,6 +226,27 @@ final class Settings {
 		Cache::bump( 'rules' );
 		Cache::bump( 'sheet' );
 		return array( 'before' => $current, 'after' => $clean );
+	}
+
+	/** Replace the old default wording that saved sites still carry. Safe to run again. */
+	public static function migrate_copy(): void {
+		if ( get_option( 'nca_copy_ver' ) === '2.8.6' ) {
+			return;
+		}
+		$map = array(
+			'notifications.email_from_name' => array( 'Nyeri Club Golf', 'Nyeri Club' ),
+			'notifications.sms_confirmed'   => array( '{club}: Golf booked {date}, {time}. Players: {players}. {back9}Cancel by {cancel_by}.', '{club}: Tee time booked {date}, {time}. Players: {players}. {back9}Cancel by {cancel_by}.' ),
+			'notifications.sms_reminder'    => array( '{club}: Golf {when} at {time} with {players}. {back9}', '{club}: Tee time {when} at {time} with {players}. {back9}' ),
+			'notifications.sms_moved'       => array( '{club}: Your golf booking moved to {date}, {time}. {back9}', '{club}: Your tee time moved to {date}, {time}. {back9}' ),
+			'notifications.sms_cancelled'   => array( '{club}: Your golf booking for {date}, {time} is cancelled.', '{club}: Your tee time on {date}, {time} is cancelled.' ),
+		);
+		foreach ( $map as $path => $pair ) {
+			if ( self::get( $path ) === $pair[0] ) {
+				list( $group, $key ) = explode( '.', $path, 2 );
+				self::put( $group, $key, $pair[1] );
+			}
+		}
+		update_option( 'nca_copy_ver', '2.8.6', true );
 	}
 
 	/** Direct write for values set by their own endpoint, such as the logo. */
