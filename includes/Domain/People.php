@@ -49,7 +49,26 @@ final class People {
 		global $wpdb;
 		$t   = Schema::t( 'reciprocal_members' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		return $row ? self::reciprocal_payload( $row ) : null;
+		if ( $row ) {
+			return self::reciprocal_payload( $row );
+		}
+		// Players booked from the club directory also answer to this lookup.
+		$m = Reciprocation::member( $id );
+		if ( ! $m ) {
+			return null;
+		}
+		$p = Reciprocation::member_payload( $m );
+		return array(
+			'id'             => (int) $p['id'],
+			'name'           => (string) $p['name'],
+			'home_club'      => (string) $p['club'],
+			'home_member_no' => (string) $p['member_number'],
+			'phone'          => (string) $p['phone'],
+			'email'          => (string) $p['email'],
+			'valid_from'     => null,
+			'valid_to'       => null,
+			'status'         => (string) $p['status'],
+		);
 	}
 
 	public static function reciprocal_payload( array $r ): array {

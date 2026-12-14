@@ -6,6 +6,7 @@ use NCA\Core\Clock;
 use NCA\Core\Security;
 use NCA\Database\Schema;
 use NCA\Domain\People;
+use NCA\Domain\Reciprocation;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,37 +29,51 @@ final class ReciprocalController extends BaseController {
 		);
 	}
 
+	/**
+	 * The people who visit from other clubs. They live in the club directory
+	 * (recip_members), the same table the reciprocal PDF and the tee sheet read,
+	 * so this list, the PDF and the bookings always agree.
+	 */
 	public function list( \WP_REST_Request $r ) {
-		global $wpdb;
-		$t     = Schema::t( 'reciprocal_members' );
-		$where = '1=1';
-		$args  = array();
-		if ( $r['q'] ) {
-			$like    = '%' . $wpdb->esc_like( $r['q'] ) . '%';
-			$where  .= ' AND (name LIKE %s OR home_club LIKE %s OR home_member_no LIKE %s)';
-			array_push( $args, $like, $like, $like );
-		}
-		if ( $r['status'] ) {
-			$where .= ' AND status=%s';
-			$args[] = $r['status'];
-		}
-		$per   = (int) $r['per_page'];
-		$off   = ( (int) $r['page'] - 1 ) * $per;
-		$total = (int) $wpdb->get_var( $args ? $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE $where", $args ) : "SELECT COUNT(*) FROM $t WHERE $where" ); // phpcs:ignore WordPress.DB
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE $where ORDER BY name ASC LIMIT %d OFFSET %d", array_merge( $args, array( $per, $off ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		return $this->out(
+		$page          = Reciprocation::list_members(
 			array(
-				'items' => array_map( array( People::class, 'reciprocal_payload' ), $rows ),
-				'total' => $total,
-				'pages' => (int) max( 1, ceil( $total / $per ) ),
-				'page'  => (int) $r['page'],
+				'q'        => $r['q'],
+				'page'     => $r['page'],
+				'per_page' => $r['per_page'],
 			)
 		);
+		$page['items'] = array_map( array( __CLASS__, 'visitor_row' ), $page['items'] );
+		return $this->out( $page );
 	}
 
 	public function get( \WP_REST_Request $r ) {
-		$p = People::reciprocal( (int) $r['id'] );
-		return $p ? $this->out( $p ) : $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
+		$id = (int) $r['id'];
+		$m  = Reciprocation::member( $id );
+		if ( ! $m ) {
+			return $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
+		}
+		$out            = self::visitor_row( Reciprocation::member_payload( $m ) );
+		$out['history'] = array();
+		foreach ( Reciprocation::member_visits( $id, 50 ) as $v ) {
+			$out['history'][] = array( 'id' => $v['id'], 'date' => $v['date'], 'time' => $v['in'] ? substr( (string) $v['in'], 11, 5 ) : '', 'status' => $v['status'] );
+		}
+		return $this->out( $out );
+	}
+
+	/** Map one club member to the shape the reciprocal list expects. */
+	private static function visitor_row( array $m ): array {
+		return array(
+			'id'             => (int) $m['id'],
+			'name'           => (string) $m['name'],
+			'home_club'      => (string) ( $m['club'] ?? '' ),
+			'home_member_no' => (string) ( $m['member_number'] ?? '' ),
+			'phone'          => (string) $m['phone'],
+			'email'          => (string) $m['email'],
+			'valid_from'     => null,
+			'valid_to'       => null,
+			'status'         => (string) $m['status'],
+			'club_id'        => (int) ( $m['club_id'] ?? 0 ),
+		);
 	}
 
 	private function clean( array $in ) {

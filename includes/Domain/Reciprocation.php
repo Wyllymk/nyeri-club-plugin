@@ -263,6 +263,14 @@ final class Reciprocation {
 		return array( 'deleted' => true );
 	}
 
+	/** The visits for one member, newest first. */
+	public static function member_visits( int $id, int $limit = 50 ): array {
+		global $wpdb;
+		$t    = self::visits();
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE member_id=%d ORDER BY visit_date DESC, id DESC LIMIT %d", $id, max( 1, min( 200, $limit ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return array_map( array( __CLASS__, 'visit_payload' ), $rows ?: array() );
+	}
+
 	public static function list_visits( array $a ): array {
 		global $wpdb;
 		$t = self::visits();

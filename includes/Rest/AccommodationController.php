@@ -19,6 +19,7 @@ final class AccommodationController extends BaseController {
 		$this->route(
 			'/accommodation/guests/(?P<id>\d+)',
 			array(
+				array( 'methods' => 'GET', 'callback' => array( $this, 'guest' ), 'permission_callback' => array( __CLASS__, 'can_view_visitors' ) ),
 				array( 'methods' => 'PATCH', 'callback' => array( $this, 'update_guest' ), 'permission_callback' => array( __CLASS__, 'can_accommodation' ) ),
 				array( 'methods' => 'DELETE', 'callback' => array( $this, 'delete_guest' ), 'permission_callback' => array( __CLASS__, 'can_accommodation' ) ),
 			)
@@ -44,6 +45,23 @@ final class AccommodationController extends BaseController {
 
 	public function guests( \WP_REST_Request $r ) {
 		return $this->out( Accommodation::list_guests( array( 'q' => $r['q'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) ) );
+	}
+
+	/** One overnight guest, with their stays. */
+	public function guest( \WP_REST_Request $r ) {
+		global $wpdb;
+		$g = Accommodation::guest( (int) $r['id'] );
+		if ( ! $g ) {
+			return $this->fail( 'nca_missing', 'Guest not found.', 404 );
+		}
+		$out            = Accommodation::guest_payload( $g );
+		$t              = Accommodation::stays();
+		$rows           = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE guest_id = %d ORDER BY check_in_date DESC, id DESC LIMIT 20", (int) $r['id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		$out['history'] = array();
+		foreach ( $rows ?: array() as $s ) {
+			$out['history'][] = array( 'id' => (int) $s['id'], 'date' => (string) $s['check_in_date'], 'time' => '', 'status' => (string) $s['status'] );
+		}
+		return $this->out( $out );
 	}
 
 	public function save_guest( \WP_REST_Request $r ) {

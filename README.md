@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.1
+- **Version:** 2.9.2
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -74,6 +74,14 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.2 — 14 December 2026
+
+- The activity trail now covers clubs, suppliers and accommodation as well as members and guests. It lists every visit and stay, the time in and out, the result, and the staff member who changed a record.
+- New route `GET /accommodation/guests/{id}` returns one guest with the full stay history.
+- Reciprocal member history reads the reciprocal table and shows the real check-in time.
+- Registering a guest with a phone number already on record returns that guest with a 409, so the desk can register the visit against the existing record.
+- The bundled logo fallback is the tab icon.
 
 ### 2.9.1 — 13 December 2026
 

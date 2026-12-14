@@ -213,6 +213,19 @@ final class Guests {
 
 	/** @return array|\\WP_Error */
 	public static function create( array $d, \WP_User $actor ) {
+		// A phone number identifies a guest. When it is already on record, hand the
+		// caller that record so the desk can register the visit against it instead.
+		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
+		if ( '' !== $phone && Db::phone_ok( $phone ) ) {
+			$dup = self::find_by_phone( $phone );
+			if ( $dup ) {
+				return new \WP_Error(
+					'nca_duplicate_phone',
+					'A guest with this phone number is already on record.',
+					array( 'status' => 409, 'guest' => self::payload( $dup ) )
+				);
+			}
+		}
 		$e = self::validate( $d );
 		if ( $e ) {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );

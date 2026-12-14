@@ -7,7 +7,7 @@ final class Branding {
 	public static function logo_url( string $size = 'medium' ): string {
 		$id  = (int) Settings::get( 'display.logo_id', 0 );
 		$url = $id ? wp_get_attachment_image_url( $id, $size ) : '';
-		return $url ?: get_theme_file_uri( 'assets/icons/icon-192.png' );
+		return $url ?: get_theme_file_uri( 'assets/icons/favicon.png' );
 	}
 
 	/** A file path dompdf can read: the uploaded logo, else the bundled club mark. */

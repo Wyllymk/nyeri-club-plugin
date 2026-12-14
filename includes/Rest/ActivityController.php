@@ -17,7 +17,11 @@ final class ActivityController extends BaseController {
 			return $this->fail( 'nca_invalid', 'Pick a person first.', 422 );
 		}
 		$staff = in_array( $type, array( 'member', 'staff' ), true );
-		if ( $staff ? ! current_user_can( 'nca_manage_members' ) : ! current_user_can( 'nca_view_visitors' ) ) {
+		$clubs = 'club' === $type;
+		$allowed = $staff
+			? current_user_can( 'nca_manage_members' )
+			: ( $clubs ? ( current_user_can( 'nca_view_visitors' ) || current_user_can( 'nca_manage_reciprocal' ) ) : current_user_can( 'nca_view_visitors' ) );
+		if ( ! $allowed ) {
 			return $this->fail( 'nca_forbidden', 'You cannot see this record.', 403 );
 		}
 		$who = Activity::subject( $type, $id );
