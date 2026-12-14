@@ -6,10 +6,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Updates from GitHub releases.
  *
- * The repo is private, so WordPress cannot download the release asset itself.
- * This site fetches the zip with a token and streams it to the updater. The
- * token never reaches a browser. The zip is built by GitHub Actions on a tag
- * and named nyeri-club-plugin.zip.
+ * The plugin downloads the release asset straight from GitHub. When the repo
+ * is private, the server-side token is attached to the download request, so
+ * the token never reaches a browser. The zip is built by GitHub Actions on a
+ * tag and named nyeri-club-plugin.zip.
  */
 final class Updater {
 	const REPO  = 'Wyllymk/nyeri-club-plugin';
@@ -21,6 +21,7 @@ final class Updater {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'info' ), 10, 3 );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+		add_filter( 'http_request_args', array( __CLASS__, 'auth_download' ), 10, 2 );
 		add_action( 'load-update-core.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'load-plugins.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'token_notice' ) );
@@ -142,7 +143,7 @@ final class Updater {
 			'plugin'       => $file,
 			'new_version'  => $rel['version'],
 			'url'          => $rel['url'],
-			'package'      => self::package_url( $rel['version'] ),
+			'package'      => $rel['asset'],
 			'tested'       => get_bloginfo( 'version' ),
 			'requires_php' => '8.0',
 			'icons'        => array(),
@@ -166,7 +167,7 @@ final class Updater {
 			'version'       => $rel['version'],
 			'author'        => '<a href="https://wilsondevops.com">Wilson Mbuthia</a>',
 			'homepage'      => 'https://wilsondevops.com',
-			'download_link' => self::package_url( $rel['version'] ),
+			'download_link' => $rel['asset'],
 			'last_updated'  => $rel['date'],
 			'requires'      => '6.4',
 			'requires_php'  => '8.0',
@@ -184,5 +185,26 @@ final class Updater {
 			$meta[] = '<a href="https://github.com/' . self::repo() . '/releases">Releases</a>';
 		}
 		return $meta;
+	}
+
+	/** Attach the server-side token to GitHub download requests. */
+	public static function auth_download( $args, $url ) {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+		if ( false === strpos( (string) $url, 'github.com/' . self::repo() ) ) {
+			return $args;
+		}
+		$t = self::token();
+		if ( '' === $t ) {
+			return $args;
+		}
+		if ( ! isset( $args['headers'] ) || ! is_array( $args['headers'] ) ) {
+			$args['headers'] = array();
+		}
+		if ( empty( $args['headers']['Authorization'] ) ) {
+			$args['headers']['Authorization'] = 'Bearer ' . $t;
+		}
+		return $args;
 	}
 }
