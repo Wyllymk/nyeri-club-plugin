@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.2
+- **Version:** 2.9.3
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -24,17 +24,18 @@ The plugin makes its own tables on first load.
 
 ## Updates
 
-The plugin updates itself from GitHub releases. The repo is private, so the site needs a token:
+The plugin updates itself from GitHub releases. The release asset is downloaded
+straight from GitHub, so the update works even when this site is not reachable
+from the internet. When the repo is private, set a server-side token so the
+download can authenticate:
 
 ```php
 // wp-config.php
 define( 'NCA_GITHUB_TOKEN', 'github_pat_...' );
 ```
 
-The token stays on the server. WordPress asks this site for the zip, and this site
-fetches it from GitHub with the token. The link is signed and tied to a version.
-
-The update screen asks GitHub on every check, so a new release appears at once.
+The token stays on the server and is attached to the download request only. The
+update screen asks GitHub on every check, so a new release appears at once.
 
 ## Release a new version
 
@@ -74,6 +75,11 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.3 — 14 December 2026
+
+- Updates now download the release asset straight from GitHub instead of through this site. This removes the "Service Unavailable" failure when the site is not live, and lets the update work on a local or offline site.
+- The server-side token is attached to the download request only, when the repo is private.
 
 ### 2.9.2 — 14 December 2026
 
