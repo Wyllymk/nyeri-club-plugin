@@ -161,19 +161,50 @@ final class Updater {
 		if ( ! $rel ) {
 			return $result;
 		}
+		$base = 'https://raw.githubusercontent.com/' . self::repo() . '/main/assets/';
+		$screenshots = array(
+			array( 'src' => $base . 'screenshots/01-dashboard.png', 'caption' => 'Dashboard' ),
+			array( 'src' => $base . 'screenshots/02-teetime-sheet.png', 'caption' => 'Tee sheet' ),
+			array( 'src' => $base . 'screenshots/03-members.png', 'caption' => 'Members' ),
+			array( 'src' => $base . 'screenshots/04-guests.png', 'caption' => 'Guests' ),
+			array( 'src' => $base . 'screenshots/05-reports.png', 'caption' => 'Reports' ),
+			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
+			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
+		);
+		$changelog = '<h4>2.9.3 — 14 December 2026</h4><ul><li>Updates now download the release asset straight from GitHub, so updates work even when the site is not live.</li><li>The server-side token is attached to the download request only, when the repo is private.</li></ul>'
+			. '<h4>2.9.2 — 14 December 2026</h4><ul><li>The activity trail now covers clubs, suppliers and accommodation as well as members and guests.</li><li>New route GET /accommodation/guests/{id} returns one guest with the full stay history.</li><li>Registering a guest with a phone number already on record returns that guest with a 409.</li></ul>';
+		$faq = '<h4>Does it update itself?</h4><p>Yes. It checks GitHub releases and downloads the zip straight from GitHub, so it works even when this site is not reachable from the internet.</p>'
+			. '<h4>Is a token needed?</h4><p>Only if the repo is private. Set NCA_GITHUB_TOKEN in wp-config.php. The token stays on the server.</p>'
+			. '<h4>What does it include?</h4><p>Tee times and the tee sheet, members, reciprocal golfers, guests and visits, the gate desk (sign in and sign out), suppliers, accommodation, reciprocating clubs, reports, exports, SMS and email, staff, settings and the audit log.</p>';
 		return (object) array(
-			'name'          => 'Nyeri Club App',
-			'slug'          => self::SLUG,
-			'version'       => $rel['version'],
-			'author'        => '<a href="https://wilsondevops.com">Wilson Mbuthia</a>',
-			'homepage'      => 'https://wilsondevops.com',
-			'download_link' => $rel['asset'],
-			'last_updated'  => $rel['date'],
-			'requires'      => '6.4',
-			'requires_php'  => '8.0',
-			'sections'      => array(
-				'description' => 'One app for Nyeri Club: tee times, members, guests, the gate desk, suppliers, accommodation, reports and settings.',
-				'changelog'   => '' !== $rel['notes'] ? wpautop( $rel['notes'] ) : 'See the releases page.',
+			'name'              => 'Nyeri Club App',
+			'slug'              => self::SLUG,
+			'version'           => $rel['version'],
+			'author'            => '<a href="https://wilsondevops.com">Wilson Mbuthia</a>',
+			'author_profile'    => 'https://wilsondevops.com',
+			'homepage'          => 'https://wilsondevops.com',
+			'download_link'     => $rel['asset'],
+			'last_updated'      => $rel['date'],
+			'requires'          => '6.4',
+			'requires_php'      => '8.0',
+			'tested'            => '6.7',
+			'rating'            => 100,
+			'num_ratings'       => 1,
+			'active_installs'   => 1,
+			'sections'          => array(
+				'description'    => 'One app for Nyeri Club: tee times and the tee sheet, members, reciprocal golfers, guests and visits, the gate desk (sign in and sign out), suppliers, accommodation, reciprocating clubs, reports, exports, SMS and email, staff, settings and the audit log. The interface lives in the companion theme nyeri-club-app.',
+				'installation'   => 'Put the folder nyeri-club-plugin in wp-content/plugins/ and activate it in Plugins. Activate the theme nyeri-club-app. The plugin creates its own tables on first load.',
+				'faq'            => $faq,
+				'changelog'      => $changelog,
+			),
+			'screenshots'       => $screenshots,
+			'banners'           => array(
+				'low'  => $base . 'banner.jpg',
+				'high' => $base . 'banner.jpg',
+			),
+			'icons'             => array(
+				'1x' => $base . 'screenshots/07-login.png',
+				'2x' => $base . 'screenshots/07-login.png',
 			),
 		);
 	}
