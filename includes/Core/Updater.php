@@ -15,7 +15,7 @@ final class Updater {
 	const REPO  = 'Wyllymk/nyeri-club-plugin';
 	const SLUG  = 'nyeri-club-plugin';
 	const ASSET = 'nyeri-club-plugin.zip';
-	const CACHE = 'nca_release_plugin';
+	const CACHE = 'nca_release_plugin_v2';
 
 	public static function init(): void {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check' ) );
@@ -102,8 +102,8 @@ final class Updater {
 			'asset'   => '',
 		);
 		foreach ( (array) ( $body['assets'] ?? array() ) as $asset ) {
-			if ( self::ASSET === ( $asset['name'] ?? '' ) && ! empty( $asset['url'] ) ) {
-				$out['asset'] = (string) $asset['url'];
+			if ( self::ASSET === ( $asset['name'] ?? '' ) && ! empty( $asset['browser_download_url'] ) ) {
+				$out['asset'] = (string) $asset['browser_download_url'];
 				break;
 			}
 		}
@@ -223,7 +223,8 @@ final class Updater {
 		if ( ! is_array( $args ) ) {
 			return $args;
 		}
-		if ( false === strpos( (string) $url, 'github.com/' . self::repo() ) ) {
+		$urlStr = (string) $url;
+		if ( false === strpos( $urlStr, 'github.com/' . self::repo() ) && false === strpos( $urlStr, 'api.github.com/repos/' . self::repo() ) ) {
 			return $args;
 		}
 		$t = self::token();
