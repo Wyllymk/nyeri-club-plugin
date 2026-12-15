@@ -15,3 +15,4 @@ delete_option( 'nca_settings' );
 delete_option( 'nca_db_version' );
 remove_role( 'member' );
 remove_role( 'club_admin' );
+remove_role( 'golf_admin' );

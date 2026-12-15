@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.11
+- **Version:** 2.9.12
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -75,6 +75,12 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.12 — 15 December 2026
+
+- New Golf admin role for golf bookings, the tee sheet, schedule, blocks, reserved slots, members, settings and logs.
+- Club admin now handles visitors, guests, suppliers, accommodation, reciprocal, reports and export.
+- Staff management stays with the general manager.
 
 ### 2.9.11 — 15 December 2026
 

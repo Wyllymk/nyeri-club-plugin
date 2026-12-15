@@ -242,7 +242,7 @@ final class VmsImporter {
 			}
 
 			$role = Roles::primary_role( $u );
-			if ( in_array( $role, array( Roles::RECEPTION, Roles::GATE, Roles::CLUB_ADMIN, Roles::GENERAL_MANAGER ), true ) ) {
+			if ( in_array( $role, array( Roles::RECEPTION, Roles::GATE, Roles::GOLF_ADMIN, Roles::CLUB_ADMIN, Roles::GENERAL_MANAGER ), true ) ) {
 				if ( '' === (string) get_user_meta( $u->ID, 'nca_staff_title', true ) ) {
 					$labels = Roles::all();
 					update_user_meta( $u->ID, 'nca_staff_title', $labels[ $role ] ?? $role );

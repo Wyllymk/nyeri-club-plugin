@@ -14,18 +14,18 @@ final class StaffController extends BaseController {
 		$this->route(
 			'/staff',
 			array(
-				array( 'methods' => 'GET', 'callback' => array( $this, 'list' ), 'permission_callback' => array( __CLASS__, 'can_members' ), 'args' => $this->page_args() ),
-				array( 'methods' => 'POST', 'callback' => array( $this, 'create' ), 'permission_callback' => array( __CLASS__, 'can_members' ) ),
+				array( 'methods' => 'GET', 'callback' => array( $this, 'list' ), 'permission_callback' => array( __CLASS__, 'can_staff' ), 'args' => $this->page_args() ),
+				array( 'methods' => 'POST', 'callback' => array( $this, 'create' ), 'permission_callback' => array( __CLASS__, 'can_staff' ) ),
 			)
 		);
 		$this->route(
 			'/staff/(?P<id>\d+)',
 			array(
-				array( 'methods' => 'GET', 'callback' => array( $this, 'get' ), 'permission_callback' => array( __CLASS__, 'can_members' ) ),
-				array( 'methods' => 'PATCH', 'callback' => array( $this, 'update' ), 'permission_callback' => array( __CLASS__, 'can_members' ) ),
+				array( 'methods' => 'GET', 'callback' => array( $this, 'get' ), 'permission_callback' => array( __CLASS__, 'can_staff' ) ),
+				array( 'methods' => 'PATCH', 'callback' => array( $this, 'update' ), 'permission_callback' => array( __CLASS__, 'can_staff' ) ),
 			)
 		);
-		$this->route( '/staff/(?P<id>\d+)/invite', array( 'methods' => 'POST', 'callback' => array( $this, 'invite' ), 'permission_callback' => array( __CLASS__, 'can_members' ) ) );
+		$this->route( '/staff/(?P<id>\d+)/invite', array( 'methods' => 'POST', 'callback' => array( $this, 'invite' ), 'permission_callback' => array( __CLASS__, 'can_staff' ) ) );
 	}
 
 	public function list( \WP_REST_Request $r ) {

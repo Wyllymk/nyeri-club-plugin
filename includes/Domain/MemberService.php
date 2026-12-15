@@ -331,7 +331,7 @@ final class MemberService {
 		$role  = sanitize_key( (string) ( $in['staff_role'] ?? $in['role'] ?? '' ) );
 		$roles = Roles::assignable_staff_roles();
 		if ( '' === $role ) {
-			$role = Roles::CLUB_ADMIN;
+			$role = Roles::GOLF_ADMIN;
 		}
 		if ( ! in_array( $role, $roles, true ) ) {
 			$e['staff_role'] = 'Pick a staff role.';

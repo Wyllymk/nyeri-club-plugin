@@ -9,11 +9,12 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Roles {
 	/** Bump to give existing roles a new capability. */
-	const CAPS_VERSION = '3';
+	const CAPS_VERSION = '4';
 
 	const MEMBER          = 'member';
 	const RECEPTION       = 'reception';
 	const GATE            = 'gate';
+	const GOLF_ADMIN      = 'golf_admin';
 	const CLUB_ADMIN      = 'club_admin';
 	const CHAIRMAN        = 'chairman';
 	const GENERAL_MANAGER = 'general_manager';
@@ -70,8 +71,10 @@ final class Roles {
 				return $reception;
 			case self::GATE:
 				return $gate;
+			case self::GOLF_ADMIN:
+				return self::golf_caps();
 			case self::CLUB_ADMIN:
-				return array_merge( self::golf_caps(), array( 'nca_view_visitors' => true ) );
+				return self::visitor_caps();
 			case self::CHAIRMAN:
 			case self::GENERAL_MANAGER:
 				return $senior;
@@ -85,6 +88,7 @@ final class Roles {
 			self::MEMBER          => 'Member',
 			self::RECEPTION       => 'Reception',
 			self::GATE            => 'Gate',
+			self::GOLF_ADMIN      => 'Golf admin',
 			self::CLUB_ADMIN      => 'Club admin',
 			self::CHAIRMAN        => 'Chairman',
 			self::GENERAL_MANAGER => 'General manager',
@@ -96,12 +100,12 @@ final class Roles {
 	 * The chairman is a member, and the administrator owns the site, so neither is staff.
 	 */
 	public static function staff_roles(): array {
-		return array( self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::GENERAL_MANAGER );
+		return array( self::RECEPTION, self::GATE, self::GOLF_ADMIN, self::CLUB_ADMIN, self::GENERAL_MANAGER );
 	}
 
 	/** Roles the Staff page can give to a new staff account. The chairman is a member, so he is not here. */
 	public static function assignable_staff_roles(): array {
-		return array( self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::GENERAL_MANAGER );
+		return array( self::RECEPTION, self::GATE, self::GOLF_ADMIN, self::CLUB_ADMIN, self::GENERAL_MANAGER );
 	}
 
 	/** A member the administrator made chairman. He stays in the member list. */
@@ -116,7 +120,7 @@ final class Roles {
 	/** Every capability the app defines. */
 	public static function every_cap(): array {
 		$caps = array( 'read' => true );
-		foreach ( array( self::MEMBER, self::RECEPTION, self::GATE, self::CLUB_ADMIN, self::CHAIRMAN ) as $role ) {
+		foreach ( array( self::MEMBER, self::RECEPTION, self::GATE, self::GOLF_ADMIN, self::CLUB_ADMIN, self::CHAIRMAN ) as $role ) {
 			$caps = array_merge( $caps, self::caps_for( $role ) );
 		}
 		$caps['manage_options'] = true;
@@ -125,7 +129,7 @@ final class Roles {
 
 	public static function install(): void {
 		// Names from the old systems. They must not exist in the new app.
-		foreach ( array( 'club_member', 'golf_admin' ) as $old ) {
+		foreach ( array( 'club_member' ) as $old ) {
 			remove_role( $old );
 		}
 		foreach ( self::all() as $role => $label ) {
@@ -144,7 +148,7 @@ final class Roles {
 	public static function legacy_map(): array {
 		return array(
 			'club_member'     => self::MEMBER,
-			'golf_admin'      => self::CLUB_ADMIN,
+			'golf_admin'      => self::GOLF_ADMIN,
 			'member'          => self::MEMBER,
 			'reception'       => self::RECEPTION,
 			'gate'            => self::GATE,
@@ -186,6 +190,12 @@ final class Roles {
 				++$changed;
 			}
 		}
+		// Club admins did the golf work before the split. Give them the golf role too, so bookings keep working.
+		foreach ( get_users( array( 'role' => self::CLUB_ADMIN ) ) as $user ) {
+			if ( ! in_array( self::GOLF_ADMIN, (array) $user->roles, true ) ) {
+				$user->add_role( self::GOLF_ADMIN );
+			}
+		}
 		return $changed;
 	}
 
@@ -202,9 +212,16 @@ final class Roles {
 		foreach ( self::all() as $role => $label ) {
 			$r = get_role( $role );
 			if ( ! $r ) {
+				add_role( $role, $label, self::caps_for( $role ) );
 				continue;
 			}
-			foreach ( array_keys( self::caps_for( $role ) ) as $cap ) {
+			$wanted = self::caps_for( $role );
+			foreach ( array_keys( $r->capabilities ) as $cap ) {
+				if ( 'read' !== $cap && ! isset( $wanted[ $cap ] ) ) {
+					$r->remove_cap( $cap );
+				}
+			}
+			foreach ( array_keys( $wanted ) as $cap ) {
 				$r->add_cap( $cap );
 			}
 		}
@@ -261,7 +278,7 @@ final class Roles {
 		if ( self::is_chairman( $user ) ) {
 			return self::CHAIRMAN;
 		}
-		foreach ( array( self::ADMIN, self::GENERAL_MANAGER, self::CHAIRMAN, self::CLUB_ADMIN, self::RECEPTION, self::GATE, self::MEMBER ) as $role ) {
+		foreach ( array( self::ADMIN, self::GENERAL_MANAGER, self::CHAIRMAN, self::CLUB_ADMIN, self::GOLF_ADMIN, self::RECEPTION, self::GATE, self::MEMBER ) as $role ) {
 			if ( in_array( $role, $roles, true ) ) {
 				return $role;
 			}

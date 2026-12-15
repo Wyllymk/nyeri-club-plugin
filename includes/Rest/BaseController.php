@@ -35,6 +35,10 @@ abstract class BaseController {
 		return current_user_can( 'nca_manage_members' );
 	}
 
+	public static function can_staff(): bool {
+		return current_user_can( 'nca_manage_staff' );
+	}
+
 	/* Visitor records. */
 	public static function can_view_visitors(): bool {
 		return current_user_can( 'nca_view_visitors' ) || current_user_can( 'nca_view_sheet' );

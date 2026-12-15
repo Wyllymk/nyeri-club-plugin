@@ -22,7 +22,7 @@ final class Router {
 		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'sheet' ),
 		'staff-members'     => array( 'tpl' => 'staff-members', 'access' => 'staff' ),
 		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'staff' ),
-		'staff-staff'       => array( 'tpl' => 'staff-staff', 'access' => 'staff' ),
+		'staff-staff'       => array( 'tpl' => 'staff-staff', 'access' => 'staff_admin' ),
 		'staff-settings'    => array( 'tpl' => 'staff-settings', 'access' => 'staff' ),
 		'staff-sms-logs'    => array( 'tpl' => 'staff-sms-logs', 'access' => 'staff' ),
 		'staff-audit-logs'  => array( 'tpl' => 'staff-audit-logs', 'access' => 'staff' ),
@@ -114,7 +114,7 @@ final class Router {
 			wp_safe_redirect( Roles::home_for( $user ) );
 			exit;
 		}
-		if ( in_array( $access, array( 'member', 'member_only', 'staff', 'sheet', 'user', 'desk', 'visitor', 'reports' ), true ) ) {
+		if ( in_array( $access, array( 'member', 'member_only', 'staff', 'staff_admin', 'sheet', 'user', 'desk', 'visitor', 'reports' ), true ) ) {
 			if ( ! is_user_logged_in() ) {
 				$next = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
 				wp_safe_redirect( add_query_arg( 'next', rawurlencode( $next ), home_url( '/login' ) ) );
@@ -123,6 +123,9 @@ final class Router {
 			if ( 'staff' === $access && ! Roles::is_staff( $user ) ) {
 				wp_safe_redirect( Roles::home_for( $user ) );
 				exit;
+			}
+			if ( 'staff_admin' === $access && ! $user->has_cap( 'nca_manage_staff' ) ) {
+				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 			if ( 'sheet' === $access && ! $user->has_cap( 'nca_view_sheet' ) && ! $user->has_cap( 'nca_book' ) ) {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
