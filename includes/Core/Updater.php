@@ -134,8 +134,8 @@ final class Updater {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
-		// A new release appears when the Plugins or Updates screen clears the cache.
-		$rel = self::release();
+		// Ask GitHub on every check, so a new release appears at once, like the theme.
+		$rel = self::release( true );
 		if ( ! $rel || empty( $rel['asset'] ) || ! version_compare( NCA_VERSION, $rel['version'], '<' ) ) {
 			return $transient;
 		}
@@ -173,7 +173,8 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.9 — 15 December 2026</h4><ul><li>Added a View details link on the Plugins screen.</li><li>Added a Check for updates link that runs a fresh check.</li><li>The details panel has a banner, screenshots, description, FAQ and changelog.</li><li>The plugin reports the current WordPress version as tested.</li><li>The author is Wilson Mbuthia, with a link to wilsondevops.com.</li><li>Email names use Nyeri Club App.</li></ul>'
+		$changelog = '<h4>2.9.10 — 15 December 2026</h4><ul><li>Plugin updates now ask GitHub on every check, so a new release appears at once.</li><li>The plugin site link points to the GitHub repository.</li></ul>'
+			. '<h4>2.9.9 — 15 December 2026</h4><ul><li>Added a View details link on the Plugins screen.</li><li>Added a Check for updates link that runs a fresh check.</li><li>The details panel has a banner, screenshots, description, FAQ and changelog.</li><li>The plugin reports the current WordPress version as tested.</li><li>The author is Wilson Mbuthia, with a link to wilsondevops.com.</li><li>Email names use Nyeri Club App.</li></ul>'
 			. '<h4>2.9.8 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.7 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.3 — 14 December 2026</h4><ul><li>Updates now download the release asset straight from GitHub, so updates work even when the site is not live.</li><li>The server-side token is attached to the download request only, when the repo is private.</li></ul>'
@@ -191,7 +192,7 @@ final class Updater {
 			'version'           => $version,
 			'author'            => '<a href="https://wilsondevops.com">Wilson Mbuthia</a>',
 			'author_profile'    => 'https://wilsondevops.com',
-			'homepage'          => 'https://wilsondevops.com',
+			'homepage'          => 'https://github.com/Wyllymk/nyeri-club-plugin',
 			'download_link'     => $download,
 			'last_updated'      => $date,
 			'requires'          => '6.4',
