@@ -22,6 +22,7 @@ final class Updater {
 		add_filter( 'plugins_api', array( __CLASS__, 'info' ), 10, 3 );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
 		add_filter( 'http_request_args', array( __CLASS__, 'auth_download' ), 10, 2 );
+		add_filter( 'auto_update_plugin', array( __CLASS__, 'auto_update' ), 10, 2 );
 		add_action( 'load-update-core.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'load-plugins.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'token_notice' ) );
@@ -173,7 +174,8 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.10 — 15 December 2026</h4><ul><li>Plugin updates now ask GitHub on every check, so a new release appears at once.</li><li>The plugin site link points to the GitHub repository.</li></ul>'
+		$changelog = '<h4>2.9.11 — 15 December 2026</h4><ul><li>WordPress can now auto-update the plugin, like the theme.</li></ul>'
+			. '<h4>2.9.10 — 15 December 2026</h4><ul><li>Plugin updates now ask GitHub on every check, so a new release appears at once.</li><li>The plugin site link points to the GitHub repository.</li></ul>'
 			. '<h4>2.9.9 — 15 December 2026</h4><ul><li>Added a View details link on the Plugins screen.</li><li>Added a Check for updates link that runs a fresh check.</li><li>The details panel has a banner, screenshots, description, FAQ and changelog.</li><li>The plugin reports the current WordPress version as tested.</li><li>The author is Wilson Mbuthia, with a link to wilsondevops.com.</li><li>Email names use Nyeri Club App.</li></ul>'
 			. '<h4>2.9.8 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.7 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
@@ -290,6 +292,11 @@ final class Updater {
 			return;
 		}
 		echo '<div class="notice notice-success"><p><strong>Nyeri Club App:</strong> You have the latest version (' . esc_html( NCA_VERSION ) . ').</p></div>';
+	}
+
+	/** Let WordPress update this plugin on its own, like the theme. */
+	public static function auto_update( $update, $item ) {
+		return ( is_object( $item ) && isset( $item->plugin ) && plugin_basename( NCA_FILE ) === $item->plugin ) ? true : $update;
 	}
 
 	/** Attach the server-side token to GitHub download requests. */
