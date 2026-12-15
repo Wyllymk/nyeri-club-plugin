@@ -174,7 +174,8 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.12 — 15 December 2026</h4><ul><li>New Golf admin role for golf bookings, the tee sheet, schedule, blocks, reserved slots, members, settings and logs.</li><li>Club admin now handles visitors, guests, suppliers, accommodation, reciprocal, reports and export.</li><li>Staff management stays with the general manager.</li></ul>'
+		$changelog = '<h4>2.9.13 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
+			. '<h4>2.9.12 — 15 December 2026</h4><ul><li>New Golf admin role for golf bookings, the tee sheet, schedule, blocks, reserved slots, members, settings and logs.</li><li>Club admin now handles visitors, guests, suppliers, accommodation, reciprocal, reports and export.</li><li>Staff management stays with the general manager.</li></ul>'
 			. '<h4>2.9.11 — 15 December 2026</h4><ul><li>WordPress can now auto-update the plugin, like the theme.</li></ul>'
 			. '<h4>2.9.10 — 15 December 2026</h4><ul><li>Plugin updates now ask GitHub on every check, so a new release appears at once.</li><li>The plugin site link points to the GitHub repository.</li></ul>'
 			. '<h4>2.9.9 — 15 December 2026</h4><ul><li>Added a View details link on the Plugins screen.</li><li>Added a Check for updates link that runs a fresh check.</li><li>The details panel has a banner, screenshots, description, FAQ and changelog.</li><li>The plugin reports the current WordPress version as tested.</li><li>The author is Wilson Mbuthia, with a link to wilsondevops.com.</li><li>Email names use Nyeri Club App.</li></ul>'
