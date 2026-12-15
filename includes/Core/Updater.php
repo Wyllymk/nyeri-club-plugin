@@ -25,6 +25,8 @@ final class Updater {
 		add_action( 'load-update-core.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'load-plugins.php', array( __CLASS__, 'refresh_check' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'token_notice' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'check_notice' ) );
+		add_action( 'admin_post_nca_check_updates', array( __CLASS__, 'manual_check' ) );
 	}
 
 	/** Drop a stale WordPress update cache, so the Plugins and Updates screens ask GitHub again. */
@@ -157,11 +159,11 @@ final class Updater {
 		if ( 'plugin_information' !== $action || ! is_object( $args ) || self::SLUG !== ( $args->slug ?? '' ) ) {
 			return $result;
 		}
-		$rel = self::release();
-		if ( ! $rel ) {
-			return $result;
-		}
-		$base = 'https://raw.githubusercontent.com/' . self::repo() . '/main/assets/';
+		$rel     = self::release();
+		$version = $rel['version'] ?? NCA_VERSION;
+		$date    = $rel['date'] ?? '';
+		$download = $rel['asset'] ?? '';
+		$base = NCA_URL . 'assets/';
 		$screenshots = array(
 			array( 'src' => $base . 'screenshots/01-dashboard.png', 'caption' => 'Dashboard' ),
 			array( 'src' => $base . 'screenshots/02-teetime-sheet.png', 'caption' => 'Tee sheet' ),
@@ -171,32 +173,55 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.8 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
+		$changelog = '<h4>2.9.9 — 15 December 2026</h4><ul><li>Added a View details link on the Plugins screen.</li><li>Added a Check for updates link that runs a fresh check.</li><li>The details panel has a banner, screenshots, description, FAQ and changelog.</li><li>The plugin reports the current WordPress version as tested.</li><li>The author is Wilson Mbuthia, with a link to wilsondevops.com.</li><li>Email names use Nyeri Club App.</li></ul>'
+			. '<h4>2.9.8 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.7 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.3 — 14 December 2026</h4><ul><li>Updates now download the release asset straight from GitHub, so updates work even when the site is not live.</li><li>The server-side token is attached to the download request only, when the repo is private.</li></ul>'
 			. '<h4>2.9.2 — 14 December 2026</h4><ul><li>The activity trail now covers clubs, suppliers and accommodation as well as members and guests.</li><li>New route GET /accommodation/guests/{id} returns one guest with the full stay history.</li><li>Registering a guest with a phone number already on record returns that guest with a 409.</li></ul>';
-		$faq = '<h4>Does it update itself?</h4><p>Yes. It checks GitHub releases and downloads the zip straight from GitHub, so it works even when this site is not reachable from the internet.</p>'
+		$faq = '<h4>Does it update itself?</h4><p>Yes. It checks GitHub releases and downloads the zip straight from GitHub, so it works even when this site is not reachable from the internet. Use the Check for updates link on the Plugins screen to check at once.</p>'
 			. '<h4>Is a token needed?</h4><p>Only if the repo is private. Set NCA_GITHUB_TOKEN in wp-config.php. The token stays on the server.</p>'
-			. '<h4>What does it include?</h4><p>Tee times and the tee sheet, members, reciprocal golfers, guests and visits, the gate desk (sign in and sign out), suppliers, accommodation, reciprocating clubs, reports, exports, SMS and email, staff, settings and the audit log.</p>';
+			. '<h4>What does it include?</h4><p>Tee times and the tee sheet, members, reciprocal golfers, guests and visits, the gate desk (sign in and sign out), suppliers, accommodation, reciprocating clubs, reports, exports, SMS and email, staff, settings and the audit log. The theme nyeri-club-app and the Android app use the same data.</p>';
+		$shots = '';
+		foreach ( $screenshots as $shot ) {
+			$shots .= '<li><img src="' . esc_url( $shot['src'] ) . '" alt="' . esc_attr( $shot['caption'] ) . '"><p>' . esc_html( $shot['caption'] ) . '</p></li>';
+		}
 		return (object) array(
 			'name'              => 'Nyeri Club App',
 			'slug'              => self::SLUG,
-			'version'           => $rel['version'],
+			'version'           => $version,
 			'author'            => '<a href="https://wilsondevops.com">Wilson Mbuthia</a>',
 			'author_profile'    => 'https://wilsondevops.com',
 			'homepage'          => 'https://wilsondevops.com',
-			'download_link'     => $rel['asset'],
-			'last_updated'      => $rel['date'],
+			'download_link'     => $download,
+			'last_updated'      => $date,
 			'requires'          => '6.4',
 			'requires_php'      => '8.0',
-			'tested'            => '6.7',
+			'tested'            => get_bloginfo( 'version' ),
 			'rating'            => 100,
 			'num_ratings'       => 1,
 			'active_installs'   => 1,
 			'sections'          => array(
-				'description'    => 'One app for Nyeri Club: tee times and the tee sheet, members, reciprocal golfers, guests and visits, the gate desk (sign in and sign out), suppliers, accommodation, reciprocating clubs, reports, exports, SMS and email, staff, settings and the audit log. The interface lives in the companion theme nyeri-club-app.',
-				'installation'   => 'Put the folder nyeri-club-plugin in wp-content/plugins/ and activate it in Plugins. Activate the theme nyeri-club-app. The plugin creates its own tables on first load.',
+				'description'    => '<h3>One club system for Nyeri Club</h3>'
+					. '<p>Nyeri Club App is the club system for Nyeri Club. It runs the tee sheet, members, guests, the gate desk, suppliers, accommodation and club reports from one place. The plugin is the back end. The companion theme nyeri-club-app is the interface. The Android app and the installable PWA use the same site and the same account.</p>'
+					. '<h3>What the plugin does</h3>'
+					. '<ul>'
+					. '<li><strong>Tee times and tee sheet:</strong> book, move and cancel tee times, manage slots, reserved blocks and back nine starts.</li>'
+					. '<li><strong>Members and reciprocal golfers:</strong> member records, member numbers, roles, reciprocal clubs and visits.</li>'
+					. '<li><strong>Guests and visits:</strong> register guests, record visits and export the visitor list.</li>'
+					. '<li><strong>Gate desk:</strong> sign visitors in and out at the gate.</li>'
+					. '<li><strong>Suppliers, accommodation and clubs:</strong> supplier records, accommodation bookings and reciprocating clubs.</li>'
+					. '<li><strong>Reports and exports:</strong> club reports, CSV and PDF exports, and the activity trail.</li>'
+					. '<li><strong>Messages:</strong> email and SMS sign-in codes, invites and booking messages. SMS uses SMS Leopard.</li>'
+					. '<li><strong>Security:</strong> WordPress roles, REST API permissions, optional Cloudflare Turnstile on sign-in, rate limits and the audit log.</li>'
+					. '<li><strong>Updates:</strong> checks GitHub releases and updates the plugin and theme from the WordPress admin.</li>'
+					. '</ul>'
+					. '<h3>How the system fits together</h3>'
+					. '<p>The plugin creates its own tables and REST routes. The theme nyeri-club-app provides the screens, the light and dark design, the phone bottom menu and the PWA manifest. The Android app opens the same website in a WebView, so a member signs in with the same account and sees the same data. The website also installs as a PWA on a phone.</p>'
+					. '<h3>Requirements</h3>'
+					. '<p>WordPress 6.4 or newer (tested on WordPress ' . esc_html( get_bloginfo( 'version' ) ) . ') and PHP 8.0 or newer. The plugin is the back end. The theme nyeri-club-app is required for the interface.</p>',
+				'installation'   => 'Put the folder nyeri-club-plugin in wp-content/plugins/ and activate it in Plugins. Activate the theme nyeri-club-app. The plugin creates its own tables on first load. The Android app and the PWA open the same site.',
 				'faq'            => $faq,
+				'screenshots'    => '<ol>' . $shots . '</ol>',
 				'changelog'      => $changelog,
 			),
 			'screenshots'       => $screenshots,
@@ -211,13 +236,59 @@ final class Updater {
 		);
 	}
 
-	/** Shows the version and the releases link on the Plugins screen. */
+	/** Adds the details, manual update check and releases links on the Plugins screen. */
 	public static function row_meta( array $meta, string $file ): array {
 		if ( plugin_basename( NCA_FILE ) === $file ) {
-			$meta[] = 'Version ' . NCA_VERSION;
+			$upd = get_site_transient( 'update_plugins' );
+			$has_update = is_object( $upd ) && isset( $upd->response[ plugin_basename( NCA_FILE ) ] );
+			if ( ! $has_update ) {
+				$meta[] = '<a href="' . esc_url( admin_url( 'plugin-install.php?tab=plugin-information&plugin=' . self::SLUG . '&TB_iframe=true&width=600&height=550' ) ) . '" class="thickbox open-plugin-details-modal" data-title="More information about Nyeri Club App" aria-label="More information about Nyeri Club App">View details</a>';
+			}
+			$meta[] = '<a href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=nca_check_updates' ), 'nca_check_updates' ) ) . '">Check for updates</a>';
 			$meta[] = '<a href="https://github.com/' . self::repo() . '/releases">Releases</a>';
 		}
 		return $meta;
+	}
+
+	/** Runs a fresh GitHub check and returns to the Plugins screen with a notice. */
+	public static function manual_check(): void {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			wp_die( esc_html__( 'You do not have permission to check for updates.', 'nyeri-club' ) );
+		}
+		check_admin_referer( 'nca_check_updates' );
+		delete_site_transient( 'update_plugins' );
+		delete_site_transient( 'plugins_api_' . self::SLUG );
+		delete_transient( self::CACHE );
+		if ( ! function_exists( 'wp_update_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/update.php';
+		}
+		wp_update_plugins();
+		$rel = self::release();
+		$new = $rel && version_compare( NCA_VERSION, $rel['version'], '<' );
+		set_transient( 'nca_check_result', array( 'ok' => (bool) $rel, 'version' => $rel['version'] ?? '', 'new' => $new ), 60 );
+		wp_safe_redirect( admin_url( 'plugins.php' ) );
+		exit;
+	}
+
+	/** Shows the result of the manual update check. */
+	public static function check_notice(): void {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
+		$r = get_transient( 'nca_check_result' );
+		if ( ! is_array( $r ) ) {
+			return;
+		}
+		delete_transient( 'nca_check_result' );
+		if ( empty( $r['ok'] ) ) {
+			echo '<div class="notice notice-error"><p><strong>Nyeri Club App:</strong> Could not check for updates. Try again later.</p></div>';
+			return;
+		}
+		if ( ! empty( $r['new'] ) ) {
+			echo '<div class="notice notice-success"><p><strong>Nyeri Club App:</strong> Version ' . esc_html( (string) $r['version'] ) . ' is available. Reload the page to see the update.</p></div>';
+			return;
+		}
+		echo '<div class="notice notice-success"><p><strong>Nyeri Club App:</strong> You have the latest version (' . esc_html( NCA_VERSION ) . ').</p></div>';
 	}
 
 	/** Attach the server-side token to GitHub download requests. */

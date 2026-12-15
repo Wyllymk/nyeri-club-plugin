@@ -1,17 +1,21 @@
 <?php
 /**
  * Plugin Name: Nyeri Club App
- * Description: One app for Nyeri Club: tee times, members, guests, the gate desk, suppliers, accommodation, reports and settings.
- * Version: 2.9.8
+ * Plugin URI: https://wilsondevops.com
+ * Description: Full club system for Nyeri Club: tee times, members, guests, the gate desk, suppliers, accommodation, reports, SMS and email, roles, audit log, REST API, PWA theme and Android app support.
+ * Version: 2.9.9
  * Requires at least: 6.4
  * Requires PHP: 8.0
- * Author: Wilson
+ * Author: Wilson Mbuthia
+ * Author URI: https://wilsondevops.com
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: nyeri-club
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NCA_VERSION', '2.9.8' );
+define( 'NCA_VERSION', '2.9.9' );
 define( 'NCA_DB_VERSION', '1.4.0' );
 define( 'NCA_FILE', __FILE__ );
 define( 'NCA_PATH', plugin_dir_path( __FILE__ ) );

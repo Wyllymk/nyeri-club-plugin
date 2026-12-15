@@ -1,9 +1,9 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 return array(
-	'subject'   => 'Your ' . $vars['club'] . ' app account',
-	'preheader' => 'Your account is ready. Tap to sign in to the ' . $vars['club'] . ' app.',
-	'title'     => 'Welcome to the ' . $vars['club'] . ' app',
+	'subject'   => 'Your ' . $vars['club'] . ' App account',
+	'preheader' => 'Your account is ready. Tap to sign in to the ' . $vars['club'] . ' App.',
+	'title'     => 'Welcome to the ' . $vars['club'] . ' App',
 	'intro'     => 'The club created your account. Book tee times, register guests and manage your visits from your phone, tablet or computer. Tap the button to sign in. You can add a password later from your profile.',
 	'card'      => false,
 	'cta_url'   => $vars['link'],

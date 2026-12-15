@@ -98,7 +98,7 @@ $line   = '#e2e8f0';
 		</td></tr>
 		<tr><td style="padding:18px 10px 0 10px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:19px;color:<?php echo $muted; ?>;text-align:center;">
 			<?php echo $club; ?><?php echo $phone ? ' &middot; ' . $phone : ''; ?><br>
-			You get these messages about your club account and activity in the <?php echo $club; ?> app. Switch email or SMS off any time from your profile.
+			You get these messages about your club account and activity in the <?php echo $club; ?> App. Switch email or SMS off any time from your profile.
 		</td></tr>
 	</table>
 </td></tr>
