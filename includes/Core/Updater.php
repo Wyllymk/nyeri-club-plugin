@@ -174,7 +174,8 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.16 — 16 December 2026</h4><ul><li>Documentation: pages, roles and VMS import details.</li></ul>'
+		$changelog = '<h4>2.9.17 — 16 December 2026</h4><ul><li>Version aligned with the theme.</li></ul>'
+			. '<h4>2.9.16 — 16 December 2026</h4><ul><li>Documentation: pages, roles and VMS import details.</li></ul>'
 			. '<h4>2.9.15 — 16 December 2026</h4><ul><li>Editing now works for legacy VMS records with duplicate or invalid phone or ID values.</li><li>Reciprocal visits use casual and tournament reasons; only casual visits have monthly and yearly limits, enforced at sign-in.</li></ul>'
 			. '<h4>2.9.13 — 15 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.12 — 15 December 2026</h4><ul><li>New Golf admin role for golf bookings, the tee sheet, schedule, blocks, reserved slots, members, settings and logs.</li><li>Club admin now handles visitors, guests, suppliers, accommodation, reciprocal, reports and export.</li><li>Staff management stays with the general manager.</li></ul>'
