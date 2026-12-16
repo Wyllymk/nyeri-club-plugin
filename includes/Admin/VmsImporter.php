@@ -260,10 +260,14 @@ final class VmsImporter {
 	}
 
 	private static function user_meta_allowed( string $k ): bool {
-		if ( 0 === strpos( $k, 'vms_' ) ) {
-			return true;
+		// Copy every piece of user metadata, except the old role map and session tokens.
+		if ( in_array( $k, array( 'wp_capabilities', 'wp_user_level', 'session_tokens' ), true ) ) {
+			return false;
 		}
-		return in_array( $k, array( 'phone_number', 'receive_emails', 'receive_messages', 'registration_status', 'profile_picture', 'id_number', 'member_number', 'first_name', 'last_name', 'description' ), true );
+		if ( 0 === strpos( $k, '_transient' ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	private static function apply_role( int $uid, string $role, bool $chairman ): void {
@@ -332,9 +336,17 @@ final class VmsImporter {
 				if ( 'chairman' === $r ) {
 					continue;
 				}
-				if ( isset( $legacy[ $r ] ) ) {
-					$mapped_role = $legacy[ $r ];
+				if ( ! isset( $legacy[ $r ] ) ) {
+					continue;
+				}
+				$candidate = $legacy[ $r ];
+				// Prefer a staff or admin role over a plain member role.
+				if ( in_array( $candidate, Roles::staff_roles(), true ) || in_array( $candidate, array( Roles::ADMIN, Roles::GOLF_ADMIN, Roles::CLUB_ADMIN, Roles::GENERAL_MANAGER ), true ) ) {
+					$mapped_role = $candidate;
 					break;
+				}
+				if ( Roles::MEMBER === $mapped_role ) {
+					$mapped_role = $candidate;
 				}
 			}
 			if ( $chairman ) {
@@ -408,17 +420,53 @@ final class VmsImporter {
 			}
 
 			self::remember( 'user', $old_id, (int) $uid );
+
+			// Keep the VMS password hash, so imported accounts can sign in.
+			if ( $uid && ! empty( $u['user_pass'] ) ) {
+				$wpdb->update( $wpdb->users, array( 'user_pass' => (string) $u['user_pass'] ), array( 'ID' => $uid ) );
+			}
+			// Keep the VMS email address when it is usable.
+			$vms_email = sanitize_email( (string) ( $u['user_email'] ?? '' ) );
+			if ( $uid && $vms_email && is_email( $vms_email ) ) {
+				$owner = email_exists( $vms_email );
+				if ( ! $owner || (int) $owner === (int) $uid ) {
+					wp_update_user( array( 'ID' => $uid, 'user_email' => $vms_email ) );
+				}
+			}
+			// Keep names from the VMS record.
+			$first_name = $mv( 'first_name' );
+			$last_name  = $mv( 'last_name' );
+			if ( '' === $first_name ) {
+				$first_name = trim( (string) ( $u['display_name'] ?? '' ) );
+			}
+			if ( $uid && ( '' !== $first_name || '' !== $last_name ) ) {
+				$upd = array( 'ID' => $uid );
+				if ( '' !== $first_name ) {
+					$upd['first_name'] = $first_name;
+				}
+				if ( '' !== $last_name ) {
+					$upd['last_name'] = $last_name;
+				}
+				if ( '' !== $first_name || '' !== $last_name ) {
+					$upd['display_name'] = trim( $first_name . ' ' . $last_name );
+				}
+				wp_update_user( $upd );
+			}
+
 			self::apply_role( (int) $uid, $mapped_role, $chairman );
 
-			// Copy the useful VMS meta as it is, so old rules keep working.
+			// Make sure every imported account can sign in by default.
+			if ( $uid && '' === (string) get_user_meta( $uid, 'nca_status', true ) ) {
+				update_user_meta( $uid, 'nca_status', 'active' );
+			}
+
+			// Copy all VMS user metadata, so imported accounts keep their details.
 			foreach ( $um as $k => $vals ) {
 				if ( ! self::user_meta_allowed( (string) $k ) || empty( $vals ) ) {
 					continue;
 				}
 				$val = maybe_unserialize( $vals[0] );
-				if ( is_scalar( $val ) ) {
-					update_user_meta( (int) $uid, (string) $k, (string) $val );
-				}
+				update_user_meta( (int) $uid, (string) $k, $val );
 			}
 
 			// Then set the app's own meta keys.

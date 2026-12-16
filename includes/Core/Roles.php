@@ -149,7 +149,10 @@ final class Roles {
 		return array(
 			'club_member'     => self::MEMBER,
 			'golf_admin'      => self::GOLF_ADMIN,
+			'club_admin'      => self::CLUB_ADMIN,
 			'member'          => self::MEMBER,
+			'staff'           => self::RECEPTION,
+			'employee'        => self::RECEPTION,
 			'reception'       => self::RECEPTION,
 			'gate'            => self::GATE,
 			'chairman'        => self::MEMBER,

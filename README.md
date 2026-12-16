@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.17
+- **Version:** 2.9.18
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -127,10 +127,10 @@ Modules (golf, guests, suppliers, accommodation, reciprocal, reports) can be swi
 
 The one-time importer in Admin tools moves data from the old VMS system. It imports:
 
+- User accounts for members and staff, with their roles and all metadata
 - Guests
 - Reciprocal clubs
 - Reciprocal members
-- User meta
 - Settings data
 
 It does not import audit history or SMS history.
