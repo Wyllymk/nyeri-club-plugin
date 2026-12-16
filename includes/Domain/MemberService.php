@@ -61,6 +61,32 @@ final class MemberService {
 		return array( $out, $e );
 	}
 
+	/**
+	 * Keep old imported values that fail today's checks when the user did not change them.
+	 * This lets other details on a legacy record be edited and saved.
+	 */
+	private static function keep_legacy_values( array &$d, array &$e, array $in, array $before ): void {
+		$fields = array( 'first_name', 'last_name', 'email', 'phone', 'member_no' );
+		foreach ( $fields as $field ) {
+			if ( ! isset( $e[ $field ] ) ) {
+				continue;
+			}
+			$old = trim( (string) ( $before[ $field ] ?? '' ) );
+			$new = isset( $in[ $field ] ) ? trim( (string) $in[ $field ] ) : $old;
+			if ( 'email' === $field ) {
+				$old = strtolower( $old );
+				$new = strtolower( $new );
+			} elseif ( 'member_no' === $field ) {
+				$old = (string) preg_replace( '/[^A-Za-z0-9\-\/]/', '', $old );
+				$new = (string) preg_replace( '/[^A-Za-z0-9\-\/]/', '', $new );
+			}
+			if ( $new === $old ) {
+				unset( $e[ $field ] );
+				$d[ $field ] = (string) ( $before[ $field ] ?? '' );
+			}
+		}
+	}
+
 	private static function member_no_taken( string $no, int $except = 0 ): bool {
 		if ( '' === $no ) {
 			return false;
@@ -145,10 +171,11 @@ final class MemberService {
 		$before = People::user_payload( $u );
 		$merged = array_merge( $before, array_intersect_key( $in, $before ) );
 		list( $d, $e ) = self::clean( $merged, true );
+		self::keep_legacy_values( $d, $e, $in, $before );
 		if ( ! $e && strtolower( $d['email'] ) !== strtolower( $u->user_email ) && email_exists( $d['email'] ) ) {
 			$e['email'] = 'That email is already in use.';
 		}
-		if ( ! $e && self::member_no_taken( $d['member_no'], $id ) ) {
+		if ( ! $e && trim( (string) $d['member_no'] ) !== trim( (string) $before['member_no'] ) && self::member_no_taken( $d['member_no'], $id ) ) {
 			$e['member_no'] = 'That member number is already in use.';
 		}
 		if ( $e ) {
@@ -189,9 +216,6 @@ final class MemberService {
 	 * Returns false when the person asking may not change the chairman.
 	 */
 	public static function set_chairman( int $id, bool $on, \WP_User $actor ): bool {
-		if ( ! current_user_can( 'manage_options' ) && ! in_array( Roles::GENERAL_MANAGER, (array) $actor->roles, true ) ) {
-			return false;
-		}
 		$u = get_userdata( $id );
 		if ( ! $u ) {
 			return true;
@@ -199,6 +223,9 @@ final class MemberService {
 		$was = Roles::is_chairman( $u );
 		if ( $on === $was ) {
 			return true;
+		}
+		if ( ! current_user_can( 'manage_options' ) && ! in_array( Roles::GENERAL_MANAGER, (array) $actor->roles, true ) ) {
+			return false;
 		}
 		$chair = Roles::caps_for( Roles::CHAIRMAN );
 		$base  = Roles::caps_for( Roles::MEMBER );
@@ -390,6 +417,7 @@ final class MemberService {
 		$before = People::user_payload( $u );
 		$merged = array_merge( $before, array_intersect_key( $in, $before ) );
 		list( $d, $e ) = self::clean( $merged, false );
+		self::keep_legacy_values( $d, $e, $in, $before );
 		if ( ! $e && strtolower( $d['email'] ) !== strtolower( $u->user_email ) && email_exists( $d['email'] ) ) {
 			$e['email'] = 'That email is already in use.';
 		}

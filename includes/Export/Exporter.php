@@ -72,7 +72,8 @@ final class Exporter {
 		}
 		$person = 'profile' === $type ? \NCA\Domain\Activity::subject( (string) ( $a['subject_type'] ?? '' ), (int) ( $a['subject_id'] ?? 0 ) ) : null;
 		if ( $person ) {
-			$titles['profile'] = $person['name'] . ', ' . ( 'guest' === $person['kind'] ? 'guest' : ( 'reciprocal' === $person['kind'] ? 'reciprocal visitor' : ( 'staff' === $person['kind'] ? 'staff' : 'member' ) ) );
+			$role = 'guest' === $person['kind'] ? 'Guest' : ( 'reciprocal' === $person['kind'] ? 'Reciprocal visitor' : ( 'staff' === $person['kind'] ? 'Staff' : 'Member' ) );
+			$titles['profile'] = $person['name'] . ' — ' . $role . ' activity report';
 		}
 		$pdf = new Pdf( $titles[ $type ] ?? 'Report', implode( ' · ', $subs ) );
 
@@ -108,8 +109,24 @@ final class Exporter {
 				self::visitors( $pdf, $from, $to );
 		}
 
-		$slug = $person ? sanitize_title( $person['name'] ) . '-' : '';
-		$name = 'nyeri-club-' . $slug . $type . '-' . gmdate( 'Ymd-Hi' ) . '.pdf';
+		$parts = array( 'nyeri-club' );
+		if ( $person ) {
+			$parts[] = sanitize_title( $person['name'] ) ?: 'person';
+			$parts[] = 'activity';
+		} else {
+			$parts[] = 'visitors' === $type ? 'visitor-report' : $type;
+			if ( '' !== $q ) {
+				$q_slug = sanitize_title( $q );
+				if ( '' !== $q_slug ) {
+					$parts[] = mb_substr( $q_slug, 0, 40 );
+				}
+			}
+			if ( $from && $to ) {
+				$parts[] = $from . '-to-' . $to;
+			}
+		}
+		$parts[] = gmdate( 'Ymd-His' );
+		$name    = implode( '-', array_filter( $parts ) ) . '.pdf';
 		return array( 'filename' => $name, 'data' => $pdf->output() );
 	}
 
@@ -474,17 +491,20 @@ final class Exporter {
 			$pdf->heading( 'This record is gone' );
 			return;
 		}
-		$pdf->summary(
-			array(
-				'Name'   => $who['name'],
-				'Role'   => $who['note'],
-				'Number' => $who['number'] ?: 'None',
-				'Status' => ucfirst( (string) $who['status'] ),
-				'Phone'  => $who['phone'] ?: 'None',
-				'Email'  => $who['email'] ?: 'None',
-				'Since'  => self::day( (string) $who['created'] ),
-			)
+		$summary = array(
+			'Name'   => $who['name'],
+			'Role'   => $who['note'],
+			'Number' => $who['number'] ?: 'None',
+			'Status' => ucfirst( (string) $who['status'] ),
+			'Phone'  => $who['phone'] ?: 'None',
+			'Email'  => $who['email'] ?: 'None',
+			'Since'  => self::day( (string) $who['created'] ),
 		);
+		if ( 'reciprocal' === $type ) {
+			$u                 = \NCA\Domain\Reciprocation::casual_usage( $id );
+			$summary['Casual visits left'] = $u['month_remaining'] . ' of ' . $u['month_limit'] . ' this month · ' . $u['year_remaining'] . ' of ' . $u['year_limit'] . ' this year';
+		}
+		$pdf->summary( $summary );
 		$feed = \NCA\Domain\Activity::feed( $type, $id, 300 );
 		$pdf->heading( 'Activity (' . $feed['count'] . ')' );
 		$rows = array();

@@ -172,36 +172,48 @@ final class Guests {
 	}
 
 	/** Check the fields of a new or changed guest. */
-	public static function validate( array $d, int $exclude = 0 ): array {
+	public static function validate( array $d, int $exclude = 0, ?array $current = null ): array {
 		$e     = array();
 		$first = trim( (string) ( $d['first_name'] ?? '' ) );
 		$last  = trim( (string) ( $d['last_name'] ?? '' ) );
 		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
 		$email = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
 		$idno  = strtoupper( trim( (string) ( $d['id_number'] ?? '' ) ) );
-		if ( '' === $first ) {
+		$first_changed = ! $current || $first !== trim( (string) ( $current['first_name'] ?? '' ) );
+		$last_changed  = ! $current || $last !== trim( (string) ( $current['last_name'] ?? '' ) );
+		$old_phone     = $current ? Db::phone( (string) ( $current['phone'] ?? '' ) ) : '';
+		$phone_changed = ! $current || $phone !== $old_phone;
+		$old_email     = $current ? strtolower( trim( (string) ( $current['email'] ?? '' ) ) ) : '';
+		$email_changed = ! $current || $email !== $old_email;
+		$old_idno      = $current ? strtoupper( trim( (string) ( $current['id_number'] ?? '' ) ) ) : '';
+		$id_changed    = ! $current || $idno !== $old_idno;
+		if ( '' === $first && $first_changed ) {
 			$e['first_name'] = 'Enter the first name.';
 		}
-		if ( '' === $last ) {
+		if ( '' === $last && $last_changed ) {
 			$e['last_name'] = 'Enter the last name.';
 		}
-		if ( '' === $phone ) {
-			$e['phone'] = 'Enter the phone number.';
-		} elseif ( ! Db::phone_ok( $phone ) ) {
-			$e['phone'] = 'Enter a Kenyan mobile number, for example 0712 345 678.';
+		if ( $phone_changed ) {
+			if ( '' === $phone ) {
+				$e['phone'] = 'Enter the phone number.';
+			} elseif ( ! Db::phone_ok( $phone ) ) {
+				$e['phone'] = 'Enter a Kenyan mobile number, for example 0712 345 678.';
+			}
 		}
-		if ( ! Db::email_ok( $email ) ) {
+		if ( $email_changed && ! Db::email_ok( $email ) ) {
 			$e['email'] = 'Enter a valid email address.';
 		}
-		if ( ! Db::id_ok( $idno ) ) {
+		if ( $id_changed && ! Db::id_ok( $idno ) ) {
 			$e['id_number'] = 'Use letters and numbers only.';
 		}
 		if ( ! $e ) {
-			$dup = self::find_by_phone( $phone );
-			if ( $dup && (int) $dup['id'] !== $exclude ) {
-				$e['phone'] = 'Another guest already uses this phone number.';
+			if ( $phone_changed ) {
+				$dup = self::find_by_phone( $phone );
+				if ( $dup && (int) $dup['id'] !== $exclude ) {
+					$e['phone'] = 'Another guest already uses this phone number.';
+				}
 			}
-			if ( '' !== $idno ) {
+			if ( $id_changed && '' !== $idno ) {
 				$dup = self::find_by_id_number( $idno );
 				if ( $dup && (int) $dup['id'] !== $exclude ) {
 					$e['id_number'] = 'Another guest already uses this identity number.';
@@ -259,7 +271,7 @@ final class Guests {
 			return new \WP_Error( 'nca_missing', 'Guest not found.', array( 'status' => 404 ) );
 		}
 		$merged = array_merge( $current, array_filter( $d, static fn( $v ) => null !== $v ) );
-		$e      = self::validate( $merged, $id );
+		$e      = self::validate( $merged, $id, $current );
 		if ( $e ) {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}

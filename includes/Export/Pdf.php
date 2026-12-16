@@ -17,6 +17,7 @@ final class Pdf {
 	private string $phone;
 	private string $email;
 	private string $made;
+	private string $by = '';
 	private array $blocks = array();
 	private string $logo   = '';
 
@@ -27,9 +28,29 @@ final class Pdf {
 		$this->phone    = (string) \NCA\Core\Settings::get( 'display.club_phone', '' );
 		$this->email    = (string) \NCA\Core\Settings::get( 'display.club_email', '' );
 		$this->made     = gmdate( 'j F Y, H:i' ) . ' UTC';
-		$logo           = \NCA\Core\Branding::logo_path();
+		$user           = wp_get_current_user();
+		if ( $user && $user->exists() ) {
+			$this->by = trim( $user->first_name . ' ' . $user->last_name ) ?: (string) $user->display_name;
+		}
+		// Embed the logo as a data URI so dompdf can read it even from the uploads folder.
+		$logo = \NCA\Core\Branding::logo_path();
 		if ( $logo && is_readable( $logo ) ) {
-			$this->logo = $logo;
+			$raw = @file_get_contents( $logo );
+			if ( false !== $raw && '' !== $raw ) {
+				$mime = '';
+				if ( function_exists( 'getimagesizefromstring' ) ) {
+					$info = @getimagesizefromstring( $raw );
+					if ( ! empty( $info['mime'] ) ) {
+						$mime = (string) $info['mime'];
+					}
+				}
+				if ( '' === $mime ) {
+					$ext  = strtolower( (string) pathinfo( $logo, PATHINFO_EXTENSION ) );
+					$map  = array( 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp', 'svg' => 'image/svg+xml' );
+					$mime = $map[ $ext ] ?? 'image/png';
+				}
+				$this->logo = 'data:' . $mime . ';base64,' . base64_encode( $raw );
+			}
 		}
 	}
 
@@ -115,7 +136,12 @@ final class Pdf {
 		if ( '' !== $this->logo ) {
 			$logo = '<img src="' . $this->e( $this->logo ) . '" alt="">';
 		}
-		$sub = '' !== $this->subtitle ? '<p class="sub">' . $this->e( $this->subtitle ) . '</p>' : '';
+		$sub_bits = array();
+		if ( '' !== $this->subtitle ) {
+			$sub_bits[] = $this->e( $this->subtitle );
+		}
+		$sub_bits[] = $this->e( 'Exported' . ( '' !== $this->by ? ' by ' . $this->by : '' ) . ' on ' . $this->made );
+		$sub = '<p class="sub">' . implode( '  ·  ', $sub_bits ) . '</p>';
 		$cco = $contact ? '<p class="contact">' . $this->e( implode( '  ·  ', $contact ) ) . '</p>' : '';
 
 		return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' . $this->css() . '</style></head><body>'
@@ -138,8 +164,8 @@ final class Pdf {
 		body { font-family: "DejaVu Sans", sans-serif; color: #16241d; font-size: 9.5px; line-height: 1.45; }
 		table.head { width: 100%; border-collapse: collapse; margin: 0; }
 		table.head td { border: 0; padding: 0; background: none; vertical-align: middle; }
-		table.head td.logo { width: 56px; }
-		table.head td.logo img { width: 44px; height: 44px; }
+		table.head td.logo { width: 60px; }
+		table.head td.logo img { width: 48px; height: 48px; }
 		table.head .club { font-size: 16px; font-weight: bold; color: #0f6145; }
 		table.head .tag { font-size: 8px; color: #6b8476; text-transform: uppercase; letter-spacing: 1.4px; margin-top: 1px; }
 		table.head td.meta { text-align: right; color: #5d7a6b; font-size: 8px; line-height: 1.5; }

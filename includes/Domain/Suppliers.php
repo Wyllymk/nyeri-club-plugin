@@ -90,28 +90,37 @@ final class Suppliers {
 		);
 	}
 
-	private static function validate( array $d, int $exclude = 0 ): array {
+	private static function validate( array $d, int $exclude = 0, ?array $before = null ): array {
 		$e       = array();
 		$company = trim( (string) ( $d['company'] ?? '' ) );
 		$first   = trim( (string) ( $d['contact_first_name'] ?? '' ) );
 		$last    = trim( (string) ( $d['contact_last_name'] ?? '' ) );
-		$phone   = Db::phone( (string) ( $d['phone'] ?? '' ) );
-		if ( '' === $company ) {
+		$company_changed = ! $before || $company !== trim( (string) ( $before['company_name'] ?? '' ) );
+		$first_changed   = ! $before || $first !== trim( (string) ( $before['contact_first_name'] ?? '' ) );
+		$last_changed    = ! $before || $last !== trim( (string) ( $before['contact_last_name'] ?? '' ) );
+		if ( '' === $company && $company_changed ) {
 			$e['company'] = 'Enter the company name.';
 		}
-		if ( '' === $first ) {
+		if ( '' === $first && $first_changed ) {
 			$e['contact_first_name'] = 'Enter the first name.';
 		}
-		if ( '' === $last ) {
+		if ( '' === $last && $last_changed ) {
 			$e['contact_last_name'] = 'Enter the last name.';
 		}
-		if ( '' === $phone || ! Db::phone_ok( $phone ) ) {
+		$phone_in      = trim( (string) ( $d['phone'] ?? '' ) );
+		$old_phone     = $before ? trim( (string) ( $before['phone'] ?? '' ) ) : '';
+		$phone_changed = ! $before || $phone_in !== $old_phone;
+		$phone         = $phone_changed ? Db::phone( $phone_in ) : $old_phone;
+		if ( $phone_changed && ( '' === $phone || ! Db::phone_ok( $phone ) ) ) {
 			$e['phone'] = 'Enter a Kenyan mobile number.';
 		}
-		if ( ! Db::email_ok( strtolower( trim( (string) ( $d['email'] ?? '' ) ) ) ) ) {
+		$email_in      = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
+		$old_email     = $before ? strtolower( trim( (string) ( $before['email'] ?? '' ) ) ) : '';
+		$email_changed = ! $before || $email_in !== $old_email;
+		if ( $email_changed && ! Db::email_ok( $email_in ) ) {
 			$e['email'] = 'Enter a valid email address.';
 		}
-		if ( ! $e ) {
+		if ( ! $e && $phone_changed ) {
 			global $wpdb;
 			$dup = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . ' WHERE phone = %s AND id <> %d', $phone, $exclude ) ); // phpcs:ignore WordPress.DB
 			if ( $dup ) {
@@ -124,14 +133,24 @@ final class Suppliers {
 	/** @return array|\\WP_Error */
 	public static function save( int $id, array $d, \WP_User $actor ) {
 		global $wpdb;
-		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
-		if ( '' !== $phone && Db::phone_ok( $phone ) ) {
+		$before = null;
+		if ( $id ) {
+			$before = self::find( $id );
+			if ( ! $before ) {
+				return new \WP_Error( 'nca_missing', 'Supplier not found.', array( 'status' => 404 ) );
+			}
+		}
+		$phone_in      = trim( (string) ( $d['phone'] ?? '' ) );
+		$old_phone     = $before ? trim( (string) ( $before['phone'] ?? '' ) ) : '';
+		$phone_changed = ! $before || $phone_in !== $old_phone;
+		$phone         = $phone_changed ? Db::phone( $phone_in ) : $old_phone;
+		if ( $phone_changed && '' !== $phone && Db::phone_ok( $phone ) ) {
 			$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE phone = %s AND id <> %d', $phone, $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 			if ( $dup ) {
 				return new \WP_Error( 'nca_duplicate_phone', 'A supplier with this phone number is already on record.', array( 'status' => 409, 'supplier' => self::payload( $dup ) ) );
 			}
 		}
-		$e = self::validate( $d, $id );
+		$e = self::validate( $d, $id, $before );
 		if ( $e ) {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
@@ -140,7 +159,7 @@ final class Suppliers {
 			'contact_first_name' => mb_substr( trim( (string) $d['contact_first_name'] ), 0, 100 ),
 			'contact_last_name'  => mb_substr( trim( (string) $d['contact_last_name'] ), 0, 100 ),
 			'email'              => mb_substr( strtolower( trim( (string) ( $d['email'] ?? '' ) ) ), 0, 191 ) ?: null,
-			'phone'              => Db::phone( (string) $d['phone'] ),
+			'phone'              => $phone ?: null,
 			'id_number'          => mb_substr( strtoupper( trim( (string) ( $d['id_number'] ?? '' ) ) ), 0, 50 ) ?: null,
 			'vehicle_reg'        => mb_substr( strtoupper( trim( (string) ( $d['vehicle'] ?? '' ) ) ), 0, 20 ) ?: null,
 			'status'             => in_array( $d['status'] ?? '', array( 'active', 'suspended', 'banned' ), true ) ? $d['status'] : 'active',
@@ -148,10 +167,6 @@ final class Suppliers {
 			'updated_at'         => Db::now(),
 		);
 		if ( $id ) {
-			$before = self::find( $id );
-			if ( ! $before ) {
-				return new \WP_Error( 'nca_missing', 'Supplier not found.', array( 'status' => 404 ) );
-			}
 			$wpdb->update( self::table(), $row, array( 'id' => $id ) );
 			Logger::log( 'supplier.updated', 'supplier', $id, 'Changed supplier ' . $row['company_name'], $before, $row );
 		} else {

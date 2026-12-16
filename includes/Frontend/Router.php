@@ -15,24 +15,24 @@ final class Router {
 		'login'             => array( 'tpl' => 'login', 'access' => 'guest' ),
 		'login-verify'      => array( 'tpl' => 'login-verify', 'access' => 'guest' ),
 		'home'              => array( 'tpl' => 'member-home', 'access' => 'member_only' ),
-		'my-guests'         => array( 'tpl' => 'my-guests', 'access' => 'member_only' ),
+		'my-guests'         => array( 'tpl' => 'my-guests', 'access' => 'member_only', 'module' => 'guests' ),
 		'profile'           => array( 'tpl' => 'profile', 'access' => 'user' ),
-		'book'              => array( 'tpl' => 'book', 'access' => 'member' ),
+		'book'              => array( 'tpl' => 'book', 'access' => 'member', 'module' => 'golf' ),
 		'staff'             => array( 'tpl' => 'staff-dashboard', 'access' => 'staff' ),
-		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'sheet' ),
+		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'sheet', 'module' => 'golf' ),
 		'staff-members'     => array( 'tpl' => 'staff-members', 'access' => 'staff' ),
-		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'staff' ),
+		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'staff', 'module' => 'reciprocal' ),
 		'staff-staff'       => array( 'tpl' => 'staff-staff', 'access' => 'staff_admin' ),
 		'staff-settings'    => array( 'tpl' => 'staff-settings', 'access' => 'staff' ),
 		'staff-sms-logs'    => array( 'tpl' => 'staff-sms-logs', 'access' => 'staff' ),
 		'staff-audit-logs'  => array( 'tpl' => 'staff-audit-logs', 'access' => 'staff' ),
 		'desk'              => array( 'tpl' => 'desk-home', 'access' => 'desk' ),
 		'staff-visitors'    => array( 'tpl' => 'staff-visitors', 'access' => 'desk' ),
-		'staff-guests'      => array( 'tpl' => 'staff-guests', 'access' => 'visitor' ),
-		'staff-suppliers'   => array( 'tpl' => 'staff-suppliers', 'access' => 'visitor' ),
-		'staff-accommodation' => array( 'tpl' => 'staff-accommodation', 'access' => 'visitor' ),
-		'staff-clubs'       => array( 'tpl' => 'staff-clubs', 'access' => 'visitor' ),
-		'staff-reports'     => array( 'tpl' => 'staff-reports', 'access' => 'reports' ),
+		'staff-guests'      => array( 'tpl' => 'staff-guests', 'access' => 'visitor', 'module' => 'guests' ),
+		'staff-suppliers'   => array( 'tpl' => 'staff-suppliers', 'access' => 'visitor', 'module' => 'suppliers' ),
+		'staff-accommodation' => array( 'tpl' => 'staff-accommodation', 'access' => 'visitor', 'module' => 'accommodation' ),
+		'staff-clubs'       => array( 'tpl' => 'staff-clubs', 'access' => 'visitor', 'module' => 'reciprocal' ),
+		'staff-reports'     => array( 'tpl' => 'staff-reports', 'access' => 'reports', 'module' => 'reports' ),
 		'help'              => array( 'tpl' => 'help', 'access' => 'user' ),
 		'privacy'           => array( 'tpl' => 'privacy', 'access' => 'any' ),
 		'terms'             => array( 'tpl' => 'terms', 'access' => 'any' ),
@@ -152,6 +152,11 @@ final class Router {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 		}
+		if ( ! empty( self::PAGES[ $slug ]['module'] ) && ! \NCA\Core\Modules::enabled( self::PAGES[ $slug ]['module'] ) ) {
+			$to = is_user_logged_in() ? Roles::home_for( wp_get_current_user() ) : home_url( '/login' );
+			wp_safe_redirect( $to );
+			exit;
+		}
 		if ( is_user_logged_in() && 'any' !== $access && false === get_transient( $k = 'nca_pv_' . $user->ID . $slug ) ) {
 			set_transient( $k, 1, 300 );
 			\NCA\Audit\Logger::log( 'page.view', 'page', null, 'Opened ' . wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) );
@@ -185,6 +190,7 @@ final class Router {
 			'today'    => Clock::today(),
 			'sw'       => home_url( '/?nca_asset=sw' ),
 			'settings' => Settings::public_view(),
+			'modules'  => \NCA\Core\Modules::enabled_map(),
 			'user'     => null,
 		);
 		if ( $user->exists() ) {

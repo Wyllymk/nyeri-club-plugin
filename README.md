@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.14
+- **Version:** 2.9.15
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -75,6 +75,14 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.15 — 16 December 2026
+
+- Editing now works for legacy VMS records with duplicate or invalid phone or ID values; validation checks only changed values and keeps unchanged legacy values.
+- Reciprocal visits use casual and tournament reasons; only casual visits have monthly and yearly limits, enforced at sign-in, matching old VMS.
+- Reciprocal casual visit limits use settings keys `max_recip_casual_visits_month` and `max_recip_casual_visits_year` (default 4 and 24).
+- Reciprocal visit reasons are normalized in visitor reports and exports.
+- Added a list of pages and role permissions in the documentation.
 
 ### 2.9.14 — 16 December 2026
 

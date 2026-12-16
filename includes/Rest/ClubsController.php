@@ -42,7 +42,7 @@ final class ClubsController extends BaseController {
 		$this->route(
 			'/club-visits',
 			array(
-				array( 'methods' => 'GET', 'callback' => array( $this, 'visits' ), 'permission_callback' => array( __CLASS__, 'can_view_visitors' ), 'args' => array_merge( $this->page_args(), array( 'date' => $date, 'status' => array( 'type' => 'string', 'default' => '', 'enum' => array( '', 'approved', 'cancelled', 'completed' ) ) ) ) ),
+				array( 'methods' => 'GET', 'callback' => array( $this, 'visits' ), 'permission_callback' => array( __CLASS__, 'can_view_visitors' ), 'args' => array_merge( $this->page_args(), array( 'q' => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ), 'date' => $date, 'status' => array( 'type' => 'string', 'default' => '', 'enum' => array( '', 'approved', 'cancelled', 'completed' ) ) ) ) ),
 				array( 'methods' => 'POST', 'callback' => array( $this, 'create_visit' ), 'permission_callback' => array( __CLASS__, 'can_register_visits' ) ),
 			)
 		);
@@ -82,8 +82,9 @@ final class ClubsController extends BaseController {
 		if ( ! $m ) {
 			return $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
 		}
-		$out            = Reciprocation::member_payload( $m );
-		$out['history'] = Reciprocation::member_visits( (int) $m['id'], 50 );
+		$out                  = Reciprocation::member_payload( $m );
+		$out['history']       = Reciprocation::member_visits( (int) $m['id'], 50 );
+		$out['casual_usage']  = Reciprocation::casual_usage( (int) $m['id'] );
 		return $this->out( $out );
 	}
 
@@ -100,7 +101,7 @@ final class ClubsController extends BaseController {
 	}
 
 	public function visits( \WP_REST_Request $r ) {
-		return $this->out( Reciprocation::list_visits( array( 'date' => $r['date'], 'status' => $r['status'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) ) );
+		return $this->out( Reciprocation::list_visits( array( 'q' => $r['q'], 'date' => $r['date'], 'status' => $r['status'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) ) );
 	}
 
 	public function create_visit( \WP_REST_Request $r ) {

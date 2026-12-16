@@ -363,6 +363,18 @@ final class Schema {
   KEY date_status (check_in_date,status)
 ) $c;";
 
+		$sql[] = "CREATE TABLE " . self::t( 'import_map' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  source varchar(20) NOT NULL DEFAULT 'vms',
+  entity varchar(30) NOT NULL,
+  old_id bigint(20) unsigned NOT NULL,
+  new_id bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY source_entity_old (source,entity,old_id),
+  KEY entity_new (entity,new_id)
+) $c;";
+
 		$sql[] = "CREATE TABLE " . self::t( 'app_tokens' ) . " (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL,

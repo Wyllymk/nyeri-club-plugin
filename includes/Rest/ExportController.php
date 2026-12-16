@@ -57,6 +57,7 @@ final class ExportController extends BaseController {
 		nocache_headers();
 		header( 'Content-Type: application/pdf' );
 		header( 'Content-Disposition: attachment; filename="' . $file['filename'] . '"' );
+		header( 'X-NCA-Filename: ' . rawurlencode( $file['filename'] ) );
 		header( 'Content-Length: ' . strlen( $file['data'] ) );
 		header( 'Cache-Control: no-store, private' );
 		header( 'X-Content-Type-Options: nosniff' );

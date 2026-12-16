@@ -86,30 +86,46 @@ final class Accommodation {
 
 	/** @return array|\\WP_Error */
 	public static function save_guest( int $id, array $d, \WP_User $actor ) {
+		$before = null;
+		if ( $id ) {
+			$before = self::guest( $id );
+			if ( ! $before ) {
+				return new \WP_Error( 'nca_missing', 'Guest not found.', array( 'status' => 404 ) );
+			}
+		}
 		$e     = array();
 		$first = trim( (string) ( $d['first_name'] ?? '' ) );
 		$last  = trim( (string) ( $d['last_name'] ?? '' ) );
-		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
-		if ( '' === $first ) {
+		$first_changed = ! $before || $first !== trim( (string) $before['first_name'] );
+		$last_changed  = ! $before || $last !== trim( (string) $before['last_name'] );
+		if ( '' === $first && $first_changed ) {
 			$e['first_name'] = 'Enter the first name.';
 		}
-		if ( '' === $last ) {
+		if ( '' === $last && $last_changed ) {
 			$e['last_name'] = 'Enter the last name.';
 		}
-		if ( '' === $phone || ! Db::phone_ok( $phone ) ) {
+		$phone_in      = trim( (string) ( $d['phone'] ?? '' ) );
+		$old_phone     = $before ? trim( (string) $before['phone'] ) : '';
+		$phone_changed = ! $before || $phone_in !== $old_phone;
+		$phone         = $phone_changed ? Db::phone( $phone_in ) : $old_phone;
+		if ( $phone_changed && ( '' === $phone || ! Db::phone_ok( $phone ) ) ) {
 			$e['phone'] = 'Enter a Kenyan mobile number.';
 		}
-		$email = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
-		if ( ! Db::email_ok( $email ) ) {
+		$email         = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
+		$old_email     = $before ? strtolower( trim( (string) $before['email'] ) ) : '';
+		$email_changed = ! $before || $email !== $old_email;
+		if ( $email_changed && ! Db::email_ok( $email ) ) {
 			$e['email'] = 'Enter a valid email address.';
 		}
 		if ( $e ) {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		global $wpdb;
-		$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::guests() . ' WHERE phone = %s AND id <> %d', $phone, $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		if ( $dup ) {
-			return new \WP_Error( 'nca_duplicate_phone', 'Another guest already uses this phone number.', array( 'status' => 409, 'guest' => self::guest_payload( $dup ) ) );
+		if ( $phone_changed && '' !== $phone ) {
+			$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::guests() . ' WHERE phone = %s AND id <> %d', $phone, $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+			if ( $dup ) {
+				return new \WP_Error( 'nca_duplicate_phone', 'Another guest already uses this phone number.', array( 'status' => 409, 'guest' => self::guest_payload( $dup ) ) );
+			}
 		}
 		$row = array(
 			'first_name'  => mb_substr( $first, 0, 100 ),
@@ -122,10 +138,6 @@ final class Accommodation {
 			'updated_at'  => Db::now(),
 		);
 		if ( $id ) {
-			$before = self::guest( $id );
-			if ( ! $before ) {
-				return new \WP_Error( 'nca_missing', 'Guest not found.', array( 'status' => 404 ) );
-			}
 			$wpdb->update( self::guests(), $row, array( 'id' => $id ) );
 			Logger::log( 'accommodation.guest_updated', 'accom_guest', $id, 'Changed ' . $row['first_name'] . ' ' . $row['last_name'], $before, $row );
 		} else {

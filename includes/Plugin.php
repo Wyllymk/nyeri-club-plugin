@@ -5,6 +5,7 @@ use NCA\Admin\VmsImporter;
 use NCA\Audit\Logger;
 use NCA\Audit\RestAudit;
 use NCA\Auth\AppTokens;
+use NCA\Core\Modules;
 use NCA\Core\Roles;
 use NCA\Core\Settings;
 use NCA\Core\Updater;
@@ -61,6 +62,7 @@ final class Plugin {
 			Rest\SmsController::class,
 			Rest\GuestsController::class,
 			Rest\VisitsController::class,
+			Rest\DeskController::class,
 			Rest\SuppliersController::class,
 			Rest\AccommodationController::class,
 			Rest\ClubsController::class,
@@ -69,6 +71,9 @@ final class Plugin {
 			Rest\ActivityController::class,
 		);
 		foreach ( $controllers as $c ) {
+			if ( ! Modules::controller_enabled( $c ) ) {
+				continue;
+			}
 			( new $c() )->register();
 		}
 	}

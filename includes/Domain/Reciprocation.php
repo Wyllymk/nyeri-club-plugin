@@ -3,6 +3,7 @@ namespace NCA\Domain;
 
 use NCA\Audit\Logger;
 use NCA\Core\Clock;
+use NCA\Core\Settings;
 use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -81,11 +82,60 @@ final class Reciprocation {
 			'phone'       => $m ? (string) $m['phone'] : '',
 			'id_number'   => $m ? (string) $m['id_number'] : '',
 			'date'        => (string) $v['visit_date'],
-			'reason'      => (string) $v['visit_reason'],
+			'reason'      => self::normalize_reason( (string) $v['visit_reason'] ),
 			'status'      => (string) $v['status'],
 			'in'          => $v['sign_in_time'] ? str_replace( ' ', 'T', $v['sign_in_time'] ) : null,
 			'out'         => $v['sign_out_time'] ? str_replace( ' ', 'T', $v['sign_out_time'] ) : null,
 			'notes'       => (string) $v['notes'],
+		);
+	}
+
+	/** The only two visit reasons are casual and tournament. Map old VMS labels too. */
+	public static function normalize_reason( string $reason ): string {
+		$r = strtolower( trim( str_replace( array( '_', '-' ), ' ', $reason ) ) );
+		if ( in_array( $r, array( 'casual', 'casual visit' ), true ) ) {
+			return 'casual';
+		}
+		if ( in_array( $r, array( 'tournament', 'golf tournament', 'golf' ), true ) ) {
+			return 'tournament';
+		}
+		return '';
+	}
+
+	public static function reason_label( string $reason ): string {
+		$r = self::normalize_reason( $reason );
+		return 'casual' === $r ? 'Casual visit' : ( 'tournament' === $r ? 'Tournament' : 'Not stated' );
+	}
+
+	/** Signed-in casual visits this month and this year. Tournament visits do not count. */
+	public static function casual_usage( int $member_id, ?string $date = null ): array {
+		global $wpdb;
+		$date        = $date ?: Db::today();
+		$month_start = gmdate( 'Y-m-01', strtotime( $date ) );
+		$month_end   = gmdate( 'Y-m-t', strtotime( $date ) );
+		$year        = (int) substr( $date, 0, 4 );
+		$year_start  = $year . '-01-01';
+		$year_end    = $year . '-12-31';
+		$t           = self::visits();
+		$row         = $wpdb->get_row( $wpdb->prepare(
+			"SELECT SUM(CASE WHEN visit_date BETWEEN %s AND %s THEN 1 ELSE 0 END) AS month_count, COUNT(*) AS year_count FROM $t WHERE member_id = %d AND visit_date BETWEEN %s AND %s AND visit_reason IN ('casual','casual_visit','casual visit') AND sign_in_time IS NOT NULL AND status <> 'cancelled'", // phpcs:ignore WordPress.DB
+			$month_start,
+			$month_end,
+			$member_id,
+			$year_start,
+			$year_end
+		), ARRAY_A );
+		$month_limit = max( 1, (int) Settings::get( 'visitors.max_recip_casual_visits_month', 4 ) );
+		$year_limit  = max( 1, (int) Settings::get( 'visitors.max_recip_casual_visits_year', 24 ) );
+		$month_count = (int) ( $row['month_count'] ?? 0 );
+		$year_count  = (int) ( $row['year_count'] ?? 0 );
+		return array(
+			'month_count'     => $month_count,
+			'month_limit'     => $month_limit,
+			'month_remaining' => max( 0, $month_limit - $month_count ),
+			'year_count'      => $year_count,
+			'year_limit'      => $year_limit,
+			'year_remaining'  => max( 0, $year_limit - $year_count ),
 		);
 	}
 
@@ -195,6 +245,13 @@ final class Reciprocation {
 
 	/** @return array|\\WP_Error */
 	public static function save_member( int $id, array $d, \WP_User $actor ) {
+		$before = null;
+		if ( $id ) {
+			$before = self::member( $id );
+			if ( ! $before ) {
+				return new \WP_Error( 'nca_missing', 'Member not found.', array( 'status' => 404 ) );
+			}
+		}
 		$e = array();
 		$club_id = (int) ( $d['club_id'] ?? 0 );
 		if ( ! self::club( $club_id ) ) {
@@ -203,30 +260,52 @@ final class Reciprocation {
 		$first = trim( (string) ( $d['first_name'] ?? '' ) );
 		$last  = trim( (string) ( $d['last_name'] ?? '' ) );
 		$idno  = strtoupper( trim( (string) ( $d['id_number'] ?? '' ) ) );
-		if ( '' === $first ) {
+		$first_changed = ! $before || $first !== trim( (string) $before['first_name'] );
+		$last_changed  = ! $before || $last !== trim( (string) $before['last_name'] );
+		$old_idno      = $before ? strtoupper( trim( (string) $before['id_number'] ) ) : '';
+		$id_changed    = ! $before || $idno !== $old_idno;
+		if ( '' === $first && $first_changed ) {
 			$e['first_name'] = 'Enter the first name.';
 		}
-		if ( '' === $last ) {
+		if ( '' === $last && $last_changed ) {
 			$e['last_name'] = 'Enter the last name.';
 		}
-		if ( '' === $idno ) {
+		if ( '' === $idno && $id_changed ) {
 			$e['id_number'] = 'Enter the identity number.';
 		}
-		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
-		if ( '' !== $phone && ! Db::phone_ok( $phone ) ) {
+		$phone_in      = trim( (string) ( $d['phone'] ?? '' ) );
+		$old_phone     = $before ? trim( (string) $before['phone'] ) : '';
+		$phone_changed = ! $before || $phone_in !== $old_phone;
+		$phone         = $phone_changed ? Db::phone( $phone_in ) : $old_phone;
+		if ( $phone_changed && '' !== $phone && ! Db::phone_ok( $phone ) ) {
 			$e['phone'] = 'Enter a Kenyan mobile number, or leave it empty.';
 		}
-		$email = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
-		if ( ! Db::email_ok( $email ) ) {
+		$email         = strtolower( trim( (string) ( $d['email'] ?? '' ) ) );
+		$old_email     = $before ? strtolower( trim( (string) $before['email'] ) ) : '';
+		$email_changed = ! $before || $email !== $old_email;
+		if ( $email_changed && ! Db::email_ok( $email ) ) {
 			$e['email'] = 'Enter a valid email address.';
 		}
 		if ( $e ) {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		global $wpdb;
-		$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::members() . ' WHERE id <> %d AND ( id_number = %s OR ( phone IS NOT NULL AND phone <> %s AND phone = %s ) ) LIMIT 1', $id, $idno, '', $phone ?: '@@@' ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		if ( $dup ) {
-			return new \WP_Error( 'nca_duplicate_phone', 'This member is already on record.', array( 'status' => 409, 'member' => self::member_payload( $dup ) ) );
+		$clauses = array();
+		$args    = array( $id );
+		if ( $id_changed && '' !== $idno ) {
+			$clauses[] = 'id_number = %s';
+			$args[]    = $idno;
+		}
+		if ( $phone_changed && '' !== $phone ) {
+			$clauses[] = 'phone = %s';
+			$args[]    = $phone;
+		}
+		if ( $clauses ) {
+			$sql = 'SELECT * FROM ' . self::members() . ' WHERE id <> %d AND (' . implode( ' OR ', $clauses ) . ') LIMIT 1';
+			$dup = $wpdb->get_row( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB
+			if ( $dup ) {
+				return new \WP_Error( 'nca_duplicate_phone', 'This member is already on record.', array( 'status' => 409, 'member' => self::member_payload( $dup ) ) );
+			}
 		}
 		$row = array(
 			'club_id'       => $club_id,
@@ -240,10 +319,6 @@ final class Reciprocation {
 			'updated_at'    => Db::now(),
 		);
 		if ( $id ) {
-			$before = self::member( $id );
-			if ( ! $before ) {
-				return new \WP_Error( 'nca_missing', 'Member not found.', array( 'status' => 404 ) );
-			}
 			$wpdb->update( self::members(), $row, array( 'id' => $id ) );
 			Logger::log( 'club_member.updated', 'club_member', $id, 'Changed ' . $row['first_name'] . ' ' . $row['last_name'], $before, $row );
 		} else {
@@ -288,6 +363,11 @@ final class Reciprocation {
 			$w[] = 'status = %s';
 			$x[] = $a['status'];
 		}
+		if ( ! empty( $a['q'] ) ) {
+			$like = Db::like( $a['q'] );
+			$w[]  = 'member_id IN (SELECT id FROM ' . self::members() . " WHERE first_name LIKE %s OR last_name LIKE %s OR CONCAT(first_name,' ',last_name) LIKE %s OR id_number LIKE %s OR phone LIKE %s)";
+			array_push( $x, $like, $like, $like, $like, $like );
+		}
 		$page          = Db::page( $t, implode( ' AND ', $w ), $x, 'visit_date DESC, id DESC', (int) $a['page'], (int) $a['per_page'] );
 		$page['items'] = array_map( array( __CLASS__, 'visit_payload' ), $page['items'] );
 		return $page;
@@ -312,10 +392,15 @@ final class Reciprocation {
 		if ( $existing ) {
 			return new \WP_Error( 'nca_exists', 'This member already has a visit on ' . $date . '.', array( 'status' => 409, 'visit_id' => $existing ) );
 		}
+		$raw_reason = trim( (string) ( $d['reason'] ?? '' ) );
+		$reason     = '' === $raw_reason ? 'casual' : self::normalize_reason( $raw_reason );
+		if ( '' === $reason ) {
+			return new \WP_Error( 'nca_invalid', 'Choose casual visit or tournament.', array( 'status' => 422, 'fields' => array( 'reason' => 'Choose casual visit or tournament.' ) ) );
+		}
 		$row = array(
 			'member_id'    => $member_id,
 			'visit_date'   => $date,
-			'visit_reason' => mb_substr( sanitize_text_field( (string) ( $d['reason'] ?? 'golf' ) ), 0, 50 ),
+			'visit_reason' => $reason,
 			'status'       => 'approved',
 			'notes'        => mb_substr( sanitize_textarea_field( (string) ( $d['notes'] ?? '' ) ), 0, 2000 ) ?: null,
 			'created_at'   => Db::now(),
@@ -364,6 +449,16 @@ final class Reciprocation {
 			}
 			if ( '' === $stored ) {
 				$wpdb->update( self::members(), array( 'id_number' => $given, 'updated_at' => Db::now() ), array( 'id' => (int) $m['id'] ) );
+			}
+			if ( 'casual' === self::normalize_reason( (string) $row['visit_reason'] ) ) {
+				$usage = self::casual_usage( (int) $row['member_id'], (string) $row['visit_date'] );
+				if ( $usage['month_count'] >= $usage['month_limit'] || $usage['year_count'] >= $usage['year_limit'] ) {
+					return new \WP_Error(
+						'nca_limit',
+						sprintf( 'Casual visit limit reached: %1$d of %2$d this month and %3$d of %4$d this year. Tournament visits do not count.', $usage['month_count'], $usage['month_limit'], $usage['year_count'], $usage['year_limit'] ),
+						array( 'status' => 409, 'casual_usage' => $usage )
+					);
+				}
 			}
 		} elseif ( ! $row['sign_in_time'] ) {
 			return new \WP_Error( 'nca_state', 'This member is not inside.', array( 'status' => 409 ) );

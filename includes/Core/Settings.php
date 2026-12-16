@@ -72,6 +72,8 @@ final class Settings {
 			'visitors'      => array(
 				'max_visits_month'    => array( 'type' => 'int', 'min' => 1, 'max' => 60 ),
 				'max_visits_year'     => array( 'type' => 'int', 'min' => 1, 'max' => 365 ),
+				'max_recip_casual_visits_month' => array( 'type' => 'int', 'min' => 1, 'max' => 60 ),
+				'max_recip_casual_visits_year'  => array( 'type' => 'int', 'min' => 1, 'max' => 365 ),
 				'max_host_guests_day' => array( 'type' => 'int', 'min' => 1, 'max' => 40 ),
 				'require_id'          => array( 'type' => 'bool' ),
 				'auto_signout_hour'   => array( 'type' => 'int', 'min' => 0, 'max' => 23 ),
@@ -80,6 +82,14 @@ final class Settings {
 			'retention'     => array(
 				'audit_days' => array( 'type' => 'int', 'min' => 0, 'max' => 3650 ),
 				'sms_days'   => array( 'type' => 'int', 'min' => 0, 'max' => 3650 ),
+			),
+			'modules'       => array(
+				'golf'          => array( 'type' => 'bool' ),
+				'guests'        => array( 'type' => 'bool' ),
+				'suppliers'     => array( 'type' => 'bool' ),
+				'accommodation' => array( 'type' => 'bool' ),
+				'reciprocal'    => array( 'type' => 'bool' ),
+				'reports'       => array( 'type' => 'bool' ),
 			),
 			'display'       => array(
 				'club_name'     => array( 'type' => 'text', 'max' => 80 ),
@@ -131,8 +141,9 @@ final class Settings {
 				'lockout_minutes'        => 15,
 				'magic_minutes'          => 15,
 			),
-			'visitors'      => array( 'max_visits_month' => 4, 'max_visits_year' => 24, 'max_host_guests_day' => 4, 'require_id' => false, 'auto_signout_hour' => 0, 'warn_last_visit' => true ),
+			'visitors'      => array( 'max_visits_month' => 4, 'max_visits_year' => 24, 'max_recip_casual_visits_month' => 4, 'max_recip_casual_visits_year' => 24, 'max_host_guests_day' => 4, 'require_id' => false, 'auto_signout_hour' => 0, 'warn_last_visit' => true ),
 			'retention'     => array( 'audit_days' => 0, 'sms_days' => 0 ),
+			'modules'       => array( 'golf' => true, 'guests' => true, 'suppliers' => true, 'accommodation' => true, 'reciprocal' => true, 'reports' => true ),
 			'display'       => array( 'club_name' => 'Nyeri Club', 'support_phone' => '', 'club_phone' => '', 'club_email' => '', 'club_address' => '', 'club_website' => '', 'logo_id' => 0 ),
 		);
 	}

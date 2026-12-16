@@ -315,13 +315,13 @@ final class Visits {
 		$out = array();
 
 		$gt = self::table();
-		$guests = $wpdb->get_results(
+		$guests = \NCA\Core\Modules::enabled( 'guests' ) ? $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT v.*, g.first_name, g.last_name, g.phone, g.id_number, g.status AS guest_state FROM $gt v INNER JOIN " . Guests::table() . " g ON g.id = v.guest_id WHERE v.visit_date = %s AND v.status <> 'cancelled' ORDER BY v.sign_in_time IS NULL, v.id", // phpcs:ignore WordPress.DB
 				$date
 			),
 			ARRAY_A
-		);
+		) : array();
 		foreach ( $guests ?: array() as $r ) {
 			$host = $r['host_member_id'] ? get_userdata( (int) $r['host_member_id'] ) : null;
 			$out[] = array(
@@ -339,13 +339,13 @@ final class Visits {
 		}
 
 		$st = Schema::t( 'supplier_visits' );
-		$suppliers = $wpdb->get_results(
+		$suppliers = \NCA\Core\Modules::enabled( 'suppliers' ) ? $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT v.*, s.company_name, s.contact_first_name, s.contact_last_name, s.phone, s.vehicle_reg FROM $st v INNER JOIN " . Schema::t( 'suppliers' ) . " s ON s.id = v.supplier_id WHERE v.visit_date = %s AND v.status <> 'cancelled' ORDER BY v.id", // phpcs:ignore WordPress.DB
 				$date
 			),
 			ARRAY_A
-		);
+		) : array();
 		foreach ( $suppliers ?: array() as $r ) {
 			$out[] = array(
 				'kind'    => 'supplier',
@@ -362,13 +362,13 @@ final class Visits {
 		}
 
 		$rt = Schema::t( 'recip_visits' );
-		$recip = $wpdb->get_results(
+		$recip = \NCA\Core\Modules::enabled( 'reciprocal' ) ? $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT v.*, m.first_name, m.last_name, m.phone, m.id_number, m.member_number, c.club_name FROM $rt v INNER JOIN " . Schema::t( 'recip_members' ) . " m ON m.id = v.member_id LEFT JOIN " . Schema::t( 'recip_clubs' ) . " c ON c.id = m.club_id WHERE v.visit_date = %s AND v.status <> 'cancelled' ORDER BY v.id", // phpcs:ignore WordPress.DB
 				$date
 			),
 			ARRAY_A
-		);
+		) : array();
 		foreach ( $recip ?: array() as $r ) {
 			$out[] = array(
 				'kind'    => 'reciprocal',
@@ -385,14 +385,14 @@ final class Visits {
 		}
 
 		$at = Schema::t( 'accom_visits' );
-		$stays = $wpdb->get_results(
+		$stays = \NCA\Core\Modules::enabled( 'accommodation' ) ? $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT v.*, g.first_name, g.last_name, g.phone, g.id_number FROM $at v INNER JOIN " . Schema::t( 'accom_guests' ) . " g ON g.id = v.guest_id WHERE v.check_in_date <= %s AND (v.check_out_date IS NULL OR v.check_out_date >= %s) AND v.status <> 'cancelled' ORDER BY v.id", // phpcs:ignore WordPress.DB
 				$date,
 				$date
 			),
 			ARRAY_A
-		);
+		) : array();
 		foreach ( $stays ?: array() as $r ) {
 			$out[] = array(
 				'kind'    => 'stay',

@@ -131,7 +131,10 @@ final class VisitorReports {
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT v.visit_date, c.club_name, m.first_name, m.last_name, m.member_number, m.id_number, m.phone, v.visit_reason, v.status, v.sign_in_time, v.sign_out_time FROM $t v INNER JOIN " . Schema::t( 'recip_members' ) . " m ON m.id = v.member_id LEFT JOIN " . Schema::t( 'recip_clubs' ) . " c ON c.id = m.club_id WHERE v.visit_date BETWEEN %s AND %s ORDER BY v.visit_date, v.id", $from, $to ), ARRAY_A ); // phpcs:ignore WordPress.DB
 			return array(
 				'head' => array( 'Date', 'Club', 'First name', 'Last name', 'Member no', 'ID number', 'Phone', 'Reason', 'Status', 'In', 'Out' ),
-				'rows' => array_map( static fn( $r ) => array_values( $r ), $rows ?: array() ),
+				'rows' => array_map( static function ( $r ) {
+					$r['visit_reason'] = Reciprocation::reason_label( (string) $r['visit_reason'] );
+					return array_values( $r );
+				}, $rows ?: array() ),
 			);
 		}
 		if ( 'accommodation' === $type ) {

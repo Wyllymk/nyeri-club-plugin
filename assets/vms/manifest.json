@@ -1,0 +1,20 @@
+{
+  "generated": "2026-12-16",
+  "source": "Old VMS database",
+  "excluded": ["audit_logs", "sms_logs"],
+  "tables": {
+    "users": 270,
+    "usermeta": 3733,
+    "options": 39,
+    "posts": 63,
+    "guests": 424,
+    "guest_visits": 466,
+    "recip_clubs": 44,
+    "recip_members": 1777,
+    "recip_visits": 3127,
+    "suppliers": 1,
+    "supplier_visits": 0,
+    "accom_guests": 9,
+    "accom_visits": 10
+  }
+}

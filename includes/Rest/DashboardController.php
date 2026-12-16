@@ -17,7 +17,7 @@ final class DashboardController extends BaseController {
 	public function get() {
 		global $wpdb;
 		$today = Clock::today();
-		$sheet = BookingService::sheet( $today, $this->user() );
+		$sheet = \NCA\Core\Modules::enabled( 'golf' ) ? BookingService::sheet( $today, $this->user() ) : array( 'slots' => array(), 'closed' => false, 'capacity' => 4 );
 		$flights = 0;
 		$players = 0;
 		$free    = 0;
