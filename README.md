@@ -74,6 +74,67 @@ and the SMS provider callback. The last two check the password or a shared token
 
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
+## Pages
+
+Every page is a virtual route served by the plugin and drawn by the theme. No WordPress pages are needed.
+
+| Address | Page | Who can open it |
+|---|---|---|
+| `/login`, `/login/verify` | Sign in | Anyone not signed in |
+| `/home` | Member home (tee times) | Members |
+| `/my-guests` | My guests and their visits | Members (needs the guests module) |
+| `/profile` | Profile | Any signed-in user |
+| `/book` | Book a tee time | Members with booking rights (needs the golf module) |
+| `/dashboard` | Dashboard | Staff |
+| `/tee-sheet` | Tee sheet | Staff with sheet rights (needs the golf module) |
+| `/members` | Members | Staff |
+| `/reciprocal` | Reciprocal members | Staff (needs the reciprocal module) |
+| `/team` | Staff accounts | General manager only |
+| `/settings` | Settings | Staff |
+| `/sms-logs` | SMS logs | Staff |
+| `/audit-logs` | Audit logs | Staff |
+| `/desk` | Desk home | Desk, visitor or sheet rights |
+| `/visitors` | Front desk | Desk, visitor or sheet rights |
+| `/guests` | Guest register | Visitor or sheet rights (needs the guests module) |
+| `/suppliers` | Supplier register | Visitor or sheet rights (needs the suppliers module) |
+| `/accommodation` | Accommodation | Visitor or sheet rights (needs the accommodation module) |
+| `/clubs` | Reciprocating clubs | Visitor or sheet rights (needs the reciprocal module) |
+| `/reports` | Reports | Reports right (needs the reports module) |
+| `/help` | Help | Any signed-in user |
+| `/privacy`, `/terms` | Privacy and terms | Anyone |
+| `/offline` | Offline page | Anyone |
+
+Old `/staff/...` links redirect to the new addresses.
+
+## Roles and permissions
+
+The app has eight roles. The chairman is a member with extra rights, not a staff role.
+
+| Role | What they can do |
+|---|---|
+| Member | Book tee times for themselves and their guests, view their bookings, manage their profile and guests. |
+| Reception | View the tee sheet, sign visitors in and out, register visits, manage guests, suppliers, accommodation and reciprocal members, export data. |
+| Gate | View the tee sheet, view visitors, sign visitors in and out. Cannot register visits or edit records. |
+| Golf admin | Full golf rights: book for others, manage members, schedule, blocks, reserved slots, settings and logs. No visitor rights. |
+| Club admin | Full visitor rights: guests, suppliers, accommodation, reciprocal, reports and export. No golf or staff rights. |
+| Chairman | All golf and visitor rights, plus staff management, audit log, visitor settings and courtesy guests. |
+| General manager | Same as the chairman. |
+| Administrator | Everything, including deleting members, visitors and logs and managing WordPress. |
+
+Modules (golf, guests, suppliers, accommodation, reciprocal, reports) can be switched off in Settings. When a module is off, its pages redirect away.
+
+## Data imported from VMS
+
+The one-time importer in Admin tools moves data from the old VMS system. It imports:
+
+- Guests
+- Reciprocal clubs
+- Reciprocal members
+- User meta
+- Settings data
+
+It does not import audit history or SMS history.
+
 ## Changelog
 
 ### 2.9.15 — 16 December 2026
