@@ -174,7 +174,8 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.19 — 16 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
+		$changelog = '<h4>2.9.20 — 16 December 2026</h4><ul><li>VMS import now assigns each imported account its real role, including staff roles.</li></ul>'
+			. '<h4>2.9.19 — 16 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.17 — 16 December 2026</h4><ul><li>Version aligned with the theme.</li></ul>'
 			. '<h4>2.9.16 — 16 December 2026</h4><ul><li>Documentation: pages, roles and VMS import details.</li></ul>'
 			. '<h4>2.9.15 — 16 December 2026</h4><ul><li>Editing now works for legacy VMS records with duplicate or invalid phone or ID values.</li><li>Reciprocal visits use casual and tournament reasons; only casual visits have monthly and yearly limits, enforced at sign-in.</li></ul>'

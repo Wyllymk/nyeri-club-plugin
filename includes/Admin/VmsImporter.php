@@ -324,11 +324,15 @@ final class VmsImporter {
 				return is_scalar( $v ) ? (string) $v : '';
 			};
 
-			$caps = $mv( 'wp_capabilities' );
-			if ( '' === $caps && ! empty( $u['user_login'] ) ) {
-				$caps = $mv( $wpdb->prefix . 'capabilities' );
+			// Read the VMS role from the capabilities meta. The helper above only
+			// returns scalar values, so capabilities (an array) must be read raw.
+			$caps_raw = '';
+			if ( ! empty( $um['wp_capabilities'] ) && is_array( $um['wp_capabilities'] ) ) {
+				$caps_raw = (string) $um['wp_capabilities'][0];
+			} elseif ( ! empty( $um[ $wpdb->prefix . 'capabilities' ] ) && is_array( $um[ $wpdb->prefix . 'capabilities' ] ) ) {
+				$caps_raw = (string) $um[ $wpdb->prefix . 'capabilities' ][0];
 			}
-			$caps_arr = maybe_unserialize( $caps );
+			$caps_arr = maybe_unserialize( $caps_raw );
 			$roles    = is_array( $caps_arr ) ? array_keys( array_filter( $caps_arr ) ) : array();
 			$chairman = in_array( 'chairman', $roles, true );
 			$mapped_role = Roles::MEMBER;
@@ -348,6 +352,12 @@ final class VmsImporter {
 				if ( Roles::MEMBER === $mapped_role ) {
 					$mapped_role = $candidate;
 				}
+			}
+			// Staff accounts in VMS carry vms_staff_status; make sure they land
+			// on a staff role even when their WP role slug is missing or unknown.
+			$staff_status = $mv( 'vms_staff_status' );
+			if ( '' !== $staff_status && Roles::MEMBER === $mapped_role ) {
+				$mapped_role = Roles::RECEPTION;
 			}
 			if ( $chairman ) {
 				$mapped_role = Roles::MEMBER;
