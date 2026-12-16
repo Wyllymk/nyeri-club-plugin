@@ -37,7 +37,8 @@ final class SuppliersController extends BaseController {
 				if ( $e = $this->limit( 'desk_punch', 60 ) ) {
 					return $e;
 				}
-				return $this->out( Suppliers::punch( (int) $r['id'], $in, $this->user() ) );
+				$b = $this->body( $r );
+				return $this->out( Suppliers::punch( (int) $r['id'], $in, $this->user(), (string) ( $b['id_number'] ?? '' ) ) );
 			}, 'permission_callback' => array( __CLASS__, 'can_desk' ) ) );
 		}
 	}

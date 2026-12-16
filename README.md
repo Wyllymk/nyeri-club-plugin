@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.13
+- **Version:** 2.9.14
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -75,6 +75,14 @@ and the SMS provider callback. The last two check the password or a shared token
 CI runs both checks on every push, plus a check that the header version matches `NCA_VERSION`.
 
 ## Changelog
+
+### 2.9.14 — 16 December 2026
+
+- All sign-ins require an ID number. The ID must match the record on file, and sign-in is blocked before the visit date.
+- Accommodation check-in and re-entry check the ID and the stay dates.
+- Creating a guest, supplier, accommodation guest or reciprocal member with a phone or ID already on record returns the existing record with a 409, so the desk can reuse it.
+- New route `GET /club-members/{id}` returns one reciprocal member with visit history.
+- The reciprocal member duplicate check covers the ID number and the phone.
 
 ### 2.9.13 — 15 December 2026
 

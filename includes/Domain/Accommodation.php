@@ -107,9 +107,9 @@ final class Accommodation {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		global $wpdb;
-		$dup = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::guests() . ' WHERE phone = %s AND id <> %d', $phone, $id ) ); // phpcs:ignore WordPress.DB
+		$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::guests() . ' WHERE phone = %s AND id <> %d', $phone, $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( $dup ) {
-			return new \WP_Error( 'nca_invalid', 'Another guest already uses this phone number.', array( 'status' => 422, 'fields' => array( 'phone' => 'Another guest already uses this phone number.' ) ) );
+			return new \WP_Error( 'nca_duplicate_phone', 'Another guest already uses this phone number.', array( 'status' => 409, 'guest' => self::guest_payload( $dup ) ) );
 		}
 		$row = array(
 			'first_name'  => mb_substr( $first, 0, 100 ),
@@ -236,17 +236,50 @@ final class Accommodation {
 	 * Check a guest in, out, or out for a short while.
 	 * $action: in, out, away (temporary out) or back (return).
 	 */
-	public static function punch( int $id, string $action, \WP_User $actor ) {
+	public static function punch( int $id, string $action, \WP_User $actor, string $id_number = '' ) {
 		$s = self::stay( $id );
 		if ( ! $s ) {
 			return new \WP_Error( 'nca_missing', 'Stay not found.', array( 'status' => 404 ) );
 		}
 		global $wpdb;
 		$t = self::stays();
+		if ( in_array( $action, array( 'in', 'back' ), true ) ) {
+			$guest = self::guest( (int) $s['guest_id'] );
+			if ( ! $guest ) {
+				return new \WP_Error( 'nca_missing', 'Accommodation guest record not found.', array( 'status' => 404 ) );
+			}
+			if ( 'active' !== $guest['status'] ) {
+				return new \WP_Error( 'nca_blocked', 'This guest is ' . $guest['status'] . '.', array( 'status' => 409 ) );
+			}
+			if ( 'approved' !== $s['status'] ) {
+				return new \WP_Error( 'nca_state', 'This stay cannot be checked in.', array( 'status' => 409 ) );
+			}
+			$given  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $id_number ) );
+			$stored = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $guest['id_number'] ) );
+			if ( in_array( $stored, array( '', 'NA', 'NONE' ), true ) ) {
+				$stored = '';
+			}
+			if ( '' === $given ) {
+				return new \WP_Error( 'nca_id', 'Enter the identity number to check this guest in.', array( 'status' => 422, 'fields' => array( 'id_number' => 'Enter the identity number.' ) ) );
+			}
+			if ( '' !== $stored && $given !== $stored ) {
+				return new \WP_Error( 'nca_id', 'The identity number does not match.', array( 'status' => 403, 'fields' => array( 'id_number' => 'Check the identity number.' ) ) );
+			}
+			if ( '' === $stored ) {
+				$wpdb->update( self::guests(), array( 'id_number' => $given, 'updated_at' => Db::now() ), array( 'id' => (int) $guest['id'] ) );
+			}
+		}
 		switch ( $action ) {
 			case 'in':
 				if ( $s['sign_in_time'] && ! $s['sign_out_time'] ) {
 					return new \WP_Error( 'nca_signed', 'This guest is already checked in.', array( 'status' => 409 ) );
+				}
+				$today = Db::today();
+				if ( (string) $s['check_in_date'] > $today ) {
+					return new \WP_Error( 'nca_date', 'This stay starts on ' . $s['check_in_date'] . ', not today.', array( 'status' => 409 ) );
+				}
+				if ( $s['check_out_date'] && (string) $s['check_out_date'] < $today ) {
+					return new \WP_Error( 'nca_date', 'This stay ended on ' . $s['check_out_date'] . '.', array( 'status' => 409 ) );
 				}
 				$data = array( 'sign_in_time' => Db::now(), 'sign_out_time' => null, 'temp_out_time' => null, 'signed_in_by' => $actor->ID, 'updated_at' => Db::now() );
 				$log  = 'accommodation.checkin';

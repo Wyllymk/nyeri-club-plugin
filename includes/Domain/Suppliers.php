@@ -123,11 +123,18 @@ final class Suppliers {
 
 	/** @return array|\\WP_Error */
 	public static function save( int $id, array $d, \WP_User $actor ) {
+		global $wpdb;
+		$phone = Db::phone( (string) ( $d['phone'] ?? '' ) );
+		if ( '' !== $phone && Db::phone_ok( $phone ) ) {
+			$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE phone = %s AND id <> %d', $phone, $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+			if ( $dup ) {
+				return new \WP_Error( 'nca_duplicate_phone', 'A supplier with this phone number is already on record.', array( 'status' => 409, 'supplier' => self::payload( $dup ) ) );
+			}
+		}
 		$e = self::validate( $d, $id );
 		if ( $e ) {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
-		global $wpdb;
 		$row = array(
 			'company_name'       => mb_substr( trim( (string) $d['company'] ), 0, 191 ),
 			'contact_first_name' => mb_substr( trim( (string) $d['contact_first_name'] ), 0, 100 ),
@@ -199,17 +206,45 @@ final class Suppliers {
 	}
 
 	/** Sign a supplier in or out. $in false signs out. */
-	public static function punch( int $visit_id, bool $in, \WP_User $actor ) {
+	public static function punch( int $visit_id, bool $in, \WP_User $actor, string $id_number = '' ) {
 		global $wpdb;
 		$t   = Schema::t( 'supplier_visits' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $visit_id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( ! $row ) {
 			return new \WP_Error( 'nca_missing', 'Supplier visit not found.', array( 'status' => 404 ) );
 		}
-		if ( $in && $row['sign_in_time'] ) {
-			return new \WP_Error( 'nca_signed', 'This supplier is already inside.', array( 'status' => 409 ) );
-		}
-		if ( ! $in && ! $row['sign_in_time'] ) {
+		if ( $in ) {
+			$s = self::find( (int) $row['supplier_id'] );
+			if ( ! $s ) {
+				return new \WP_Error( 'nca_missing', 'Supplier record not found.', array( 'status' => 404 ) );
+			}
+			if ( 'active' !== $s['status'] ) {
+				return new \WP_Error( 'nca_blocked', 'This supplier is ' . $s['status'] . '.', array( 'status' => 409 ) );
+			}
+			if ( $row['sign_in_time'] ) {
+				return new \WP_Error( 'nca_signed', 'This supplier is already inside.', array( 'status' => 409 ) );
+			}
+			if ( (string) $row['visit_date'] !== Db::today() ) {
+				return new \WP_Error( 'nca_date', 'This visit is for ' . $row['visit_date'] . ', not today.', array( 'status' => 409 ) );
+			}
+			if ( 'approved' !== $row['status'] ) {
+				return new \WP_Error( 'nca_state', 'This visit cannot be signed in.', array( 'status' => 409 ) );
+			}
+			$given  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $id_number ) );
+			$stored = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $s['id_number'] ) );
+			if ( in_array( $stored, array( '', 'NA', 'NONE' ), true ) ) {
+				$stored = '';
+			}
+			if ( '' === $given ) {
+				return new \WP_Error( 'nca_id', 'Enter the identity number to sign this supplier in.', array( 'status' => 422, 'fields' => array( 'id_number' => 'Enter the identity number.' ) ) );
+			}
+			if ( '' !== $stored && $given !== $stored ) {
+				return new \WP_Error( 'nca_id', 'The identity number does not match.', array( 'status' => 403, 'fields' => array( 'id_number' => 'Check the identity number.' ) ) );
+			}
+			if ( '' === $stored ) {
+				$wpdb->update( self::table(), array( 'id_number' => $given, 'updated_at' => Db::now() ), array( 'id' => (int) $s['id'] ) );
+			}
+		} elseif ( ! $row['sign_in_time'] ) {
 			return new \WP_Error( 'nca_state', 'This supplier is not inside.', array( 'status' => 409 ) );
 		}
 		$data = $in

@@ -92,6 +92,8 @@ final class AccommodationController extends BaseController {
 		if ( $e = $this->limit( 'desk_punch', 60 ) ) {
 			return $e;
 		}
-		return $this->out( Accommodation::punch( (int) $r['id'], (string) $r['action'], $this->user() ) );
+		$b = $this->body( $r );
+		$action = (string) ( $b['action'] ?? $r['action'] );
+		return $this->out( Accommodation::punch( (int) $r['id'], $action, $this->user(), (string) ( $b['id_number'] ?? '' ) ) );
 	}
 }

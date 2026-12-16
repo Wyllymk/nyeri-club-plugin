@@ -34,6 +34,7 @@ final class ClubsController extends BaseController {
 		$this->route(
 			'/club-members/(?P<id>\d+)',
 			array(
+				array( 'methods' => 'GET', 'callback' => array( $this, 'member' ), 'permission_callback' => array( __CLASS__, 'can_view_visitors' ) ),
 				array( 'methods' => 'PATCH', 'callback' => array( $this, 'update_member' ), 'permission_callback' => array( __CLASS__, 'can_reciprocal' ) ),
 				array( 'methods' => 'DELETE', 'callback' => array( $this, 'delete_member' ), 'permission_callback' => array( __CLASS__, 'can_reciprocal' ) ),
 			)
@@ -50,7 +51,8 @@ final class ClubsController extends BaseController {
 				if ( $e = $this->limit( 'desk_punch', 60 ) ) {
 					return $e;
 				}
-				return $this->out( Reciprocation::punch( (int) $r['id'], $in, $this->user() ) );
+				$b = $this->body( $r );
+				return $this->out( Reciprocation::punch( (int) $r['id'], $in, $this->user(), (string) ( $b['id_number'] ?? '' ) ) );
 			}, 'permission_callback' => array( __CLASS__, 'can_desk' ) ) );
 		}
 	}
@@ -73,6 +75,16 @@ final class ClubsController extends BaseController {
 
 	public function members( \WP_REST_Request $r ) {
 		return $this->out( Reciprocation::list_members( array( 'q' => $r['q'], 'club_id' => $r['club_id'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) ) );
+	}
+
+	public function member( \WP_REST_Request $r ) {
+		$m = Reciprocation::member( (int) $r['id'] );
+		if ( ! $m ) {
+			return $this->fail( 'nca_missing', 'Reciprocal member not found.', 404 );
+		}
+		$out            = Reciprocation::member_payload( $m );
+		$out['history'] = Reciprocation::member_visits( (int) $m['id'], 50 );
+		return $this->out( $out );
 	}
 
 	public function create_member( \WP_REST_Request $r ) {

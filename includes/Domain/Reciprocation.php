@@ -224,6 +224,10 @@ final class Reciprocation {
 			return new \WP_Error( 'nca_invalid', 'Some details need fixing.', array( 'status' => 422, 'fields' => $e ) );
 		}
 		global $wpdb;
+		$dup = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::members() . ' WHERE id <> %d AND ( id_number = %s OR ( phone IS NOT NULL AND phone <> %s AND phone = %s ) ) LIMIT 1', $id, $idno, '', $phone ?: '@@@' ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		if ( $dup ) {
+			return new \WP_Error( 'nca_duplicate_phone', 'This member is already on record.', array( 'status' => 409, 'member' => self::member_payload( $dup ) ) );
+		}
 		$row = array(
 			'club_id'       => $club_id,
 			'first_name'    => mb_substr( $first, 0, 100 ),
@@ -323,17 +327,45 @@ final class Reciprocation {
 		return self::visit_payload( $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $id ), ARRAY_A ) ); // phpcs:ignore WordPress.DB
 	}
 
-	public static function punch( int $visit_id, bool $in, \WP_User $actor ) {
+	public static function punch( int $visit_id, bool $in, \WP_User $actor, string $id_number = '' ) {
 		global $wpdb;
 		$t   = self::visits();
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d", $visit_id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		if ( ! $row ) {
 			return new \WP_Error( 'nca_missing', 'Visit not found.', array( 'status' => 404 ) );
 		}
-		if ( $in && $row['sign_in_time'] ) {
-			return new \WP_Error( 'nca_signed', 'This member is already inside.', array( 'status' => 409 ) );
-		}
-		if ( ! $in && ! $row['sign_in_time'] ) {
+		if ( $in ) {
+			$m = self::member( (int) $row['member_id'] );
+			if ( ! $m ) {
+				return new \WP_Error( 'nca_missing', 'Member not found.', array( 'status' => 404 ) );
+			}
+			if ( 'active' !== $m['status'] ) {
+				return new \WP_Error( 'nca_blocked', 'This member is ' . $m['status'] . '.', array( 'status' => 409 ) );
+			}
+			if ( $row['sign_in_time'] ) {
+				return new \WP_Error( 'nca_signed', 'This member is already inside.', array( 'status' => 409 ) );
+			}
+			if ( (string) $row['visit_date'] !== Db::today() ) {
+				return new \WP_Error( 'nca_date', 'This visit is for ' . $row['visit_date'] . ', not today.', array( 'status' => 409 ) );
+			}
+			if ( 'approved' !== $row['status'] ) {
+				return new \WP_Error( 'nca_state', 'This visit cannot be signed in.', array( 'status' => 409 ) );
+			}
+			$given  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $id_number ) );
+			$stored = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $m['id_number'] ) );
+			if ( in_array( $stored, array( '', 'NA', 'NONE' ), true ) ) {
+				$stored = '';
+			}
+			if ( '' === $given ) {
+				return new \WP_Error( 'nca_id', 'Enter the identity number to sign this member in.', array( 'status' => 422, 'fields' => array( 'id_number' => 'Enter the identity number.' ) ) );
+			}
+			if ( '' !== $stored && $given !== $stored ) {
+				return new \WP_Error( 'nca_id', 'The identity number does not match.', array( 'status' => 403, 'fields' => array( 'id_number' => 'Check the identity number.' ) ) );
+			}
+			if ( '' === $stored ) {
+				$wpdb->update( self::members(), array( 'id_number' => $given, 'updated_at' => Db::now() ), array( 'id' => (int) $m['id'] ) );
+			}
+		} elseif ( ! $row['sign_in_time'] ) {
 			return new \WP_Error( 'nca_state', 'This member is not inside.', array( 'status' => 409 ) );
 		}
 		$data = $in

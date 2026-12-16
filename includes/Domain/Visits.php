@@ -205,15 +205,23 @@ final class Visits {
 		if ( Guests::ACTIVE !== $guest['status'] ) {
 			return new \WP_Error( 'nca_guest_blocked', 'This guest is ' . $guest['status'] . '. Do not let them in.', array( 'status' => 409 ) );
 		}
-		$given = strtoupper( preg_replace( '/\s+/', '', $id_number ) );
-		$stored = strtoupper( (string) $guest['id_number'] );
-		if ( Settings::get( 'visitors.require_id', false ) ) {
-			if ( '' === $stored ) {
-				return new \WP_Error( 'nca_id', 'Add an identity number to this guest before sign in.', array( 'status' => 422, 'fields' => array( 'id_number' => 'The guest has no identity number.' ) ) );
+		$given  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $id_number ) );
+		$stored = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $guest['id_number'] ) );
+		if ( in_array( $stored, array( '', 'NA', 'NONE' ), true ) ) {
+			$stored = '';
+		}
+		if ( '' === $given ) {
+			return new \WP_Error( 'nca_id', 'Enter the identity number to sign this guest in.', array( 'status' => 422, 'fields' => array( 'id_number' => 'Enter the identity number.' ) ) );
+		}
+		if ( '' !== $stored && $given !== $stored ) {
+			return new \WP_Error( 'nca_id', 'The identity number does not match.', array( 'status' => 403, 'fields' => array( 'id_number' => 'Check the identity number.' ) ) );
+		}
+		if ( '' === $stored ) {
+			$dup = Guests::find_by_id_number( $given );
+			if ( $dup && (int) $dup['id'] !== (int) $guest['id'] ) {
+				return new \WP_Error( 'nca_id', 'This identity number belongs to another guest.', array( 'status' => 409, 'fields' => array( 'id_number' => 'This identity number belongs to another guest.' ) ) );
 			}
-			if ( '' === $given || $given !== $stored ) {
-				return new \WP_Error( 'nca_id', 'The identity number does not match.', array( 'status' => 403, 'fields' => array( 'id_number' => 'Check the identity number.' ) ) );
-			}
+			$wpdb->update( Guests::table(), array( 'id_number' => $given, 'updated_at' => Db::now() ), array( 'id' => (int) $guest['id'] ) );
 		}
 		global $wpdb;
 		$wpdb->update(
