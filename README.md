@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.20
+- **Version:** 2.9.21
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin

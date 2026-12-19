@@ -41,7 +41,7 @@ abstract class BaseController {
 
 	/* Visitor records. */
 	public static function can_view_visitors(): bool {
-		return current_user_can( 'nca_view_visitors' ) || current_user_can( 'nca_view_sheet' );
+		return current_user_can( 'nca_view_visitors' );
 	}
 
 	public static function can_desk(): bool {

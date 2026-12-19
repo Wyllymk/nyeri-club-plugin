@@ -21,7 +21,7 @@ final class Router {
 		'staff'             => array( 'tpl' => 'staff-dashboard', 'access' => 'staff' ),
 		'staff-tee-sheet'   => array( 'tpl' => 'staff-tee-sheet', 'access' => 'sheet', 'module' => 'golf' ),
 		'staff-members'     => array( 'tpl' => 'staff-members', 'access' => 'staff' ),
-		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'staff', 'module' => 'reciprocal' ),
+		'staff-reciprocal'  => array( 'tpl' => 'staff-reciprocal', 'access' => 'visitor', 'module' => 'reciprocal' ),
 		'staff-staff'       => array( 'tpl' => 'staff-staff', 'access' => 'staff_admin' ),
 		'staff-settings'    => array( 'tpl' => 'staff-settings', 'access' => 'staff' ),
 		'staff-sms-logs'    => array( 'tpl' => 'staff-sms-logs', 'access' => 'staff' ),
@@ -127,7 +127,11 @@ final class Router {
 			if ( 'staff_admin' === $access && ! $user->has_cap( 'nca_manage_staff' ) ) {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
-			if ( 'sheet' === $access && ! $user->has_cap( 'nca_view_sheet' ) && ! $user->has_cap( 'nca_book' ) ) {
+			if ( 'sheet' === $access && ! $user->has_cap( 'nca_view_sheet' ) ) {
+				if ( $user->has_cap( 'nca_book' ) ) {
+					wp_safe_redirect( home_url( '/book' ) );
+					exit;
+				}
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 			if ( 'member' === $access && ! $user->has_cap( 'nca_book' ) ) {
@@ -142,10 +146,10 @@ final class Router {
 					exit;
 				}
 			}
-			if ( 'desk' === $access && ! $user->has_cap( 'nca_desk_signin' ) && ! $user->has_cap( 'nca_view_visitors' ) && ! $user->has_cap( 'nca_view_sheet' ) ) {
+			if ( 'desk' === $access && ! $user->has_cap( 'nca_desk_signin' ) ) {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
-			if ( 'visitor' === $access && ! $user->has_cap( 'nca_view_visitors' ) && ! $user->has_cap( 'nca_view_sheet' ) ) {
+			if ( 'visitor' === $access && ! $user->has_cap( 'nca_view_visitors' ) ) {
 				wp_die( 'You do not have access to this page.', 'Access denied', array( 'response' => 403 ) );
 			}
 			if ( 'reports' === $access && ! $user->has_cap( 'nca_view_reports' ) ) {
@@ -192,13 +196,26 @@ final class Router {
 			'settings' => Settings::public_view(),
 			'modules'  => \NCA\Core\Modules::enabled_map(),
 			'user'     => null,
+			'caps'     => array(
+				'desk'              => current_user_can( 'nca_desk_signin' ),
+				'register_visits'   => current_user_can( 'nca_register_visits' ),
+				'manage_guests'     => current_user_can( 'nca_manage_guests' ),
+				'manage_suppliers'  => current_user_can( 'nca_manage_suppliers' ),
+				'manage_accom'      => current_user_can( 'nca_manage_accommodation' ),
+				'manage_reciprocal' => current_user_can( 'nca_manage_reciprocal' ),
+				'manage_members'    => current_user_can( 'nca_manage_members' ),
+				'manage_settings'   => current_user_can( 'nca_manage_settings' ),
+				'view_sheet'        => current_user_can( 'nca_view_sheet' ),
+				'book_for_others'   => current_user_can( 'nca_book_for_others' ),
+				'export'            => current_user_can( 'nca_export' ),
+			),
 		);
 		if ( $user->exists() ) {
 			$data['user'] = array(
 				'id'    => $user->ID,
 				'name'  => $user->display_name,
 				'first' => $user->first_name ?: $user->display_name,
-				'role'  => Roles::is_staff( $user ) ? 'staff' : 'member',
+				'role'  => Roles::uses_staff_app( $user ) ? 'staff' : 'member',
 				'title' => Roles::label( $user ),
 				'avatar' => \NCA\Core\Branding::avatar_url( $user->ID ),
 				'admin'    => current_user_can( 'manage_options' ),

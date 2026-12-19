@@ -94,7 +94,9 @@ final class BookingService {
 
 	/** The tee sheet for one day, shaped for the viewer. */
 	public static function sheet( string $date, \WP_User $viewer ): array {
-		$staff   = Roles::is_staff( $viewer );
+		$staff     = Roles::is_staff( $viewer );
+		$view_all  = $staff || $viewer->has_cap( 'nca_view_sheet' );
+		$can_book  = $viewer->has_cap( 'nca_book' );
 		$res     = ScheduleResolver::for_date( $date );
 		$now     = Clock::now();
 		$today   = Clock::today();
@@ -125,7 +127,7 @@ final class BookingService {
 				foreach ( $f['players'] as $p ) {
 					$own = 'member' === $p['player_type'] && (int) $p['member_user_id'] === $viewer->ID;
 					$is_mine = $is_mine || $own;
-					if ( $staff ) {
+					if ( $view_all ) {
 						$d         = People::player( $p );
 						$d['mine'] = $own;
 						$players[] = $d;
@@ -136,7 +138,7 @@ final class BookingService {
 					}
 				}
 				$mine = $mine || $is_mine;
-				if ( $staff || $is_mine ) {
+				if ( $view_all || $is_mine ) {
 					$out_fl[] = array(
 						'id'      => $f['id'],
 						'nine'    => $f['nine'],
@@ -144,7 +146,7 @@ final class BookingService {
 						'closed'  => $f['closed'],
 						'mine'    => $is_mine,
 						'count'   => $n,
-						'note'    => $staff ? $f['notes'] : '',
+						'note'    => $view_all ? $f['notes'] : '',
 						'players' => $players,
 					);
 				}
@@ -165,7 +167,7 @@ final class BookingService {
 			$past    = $staff ? $starts <= $now->modify( '-' . $grace . ' minutes' ) : $starts <= $now->modify( '+' . $cutoff . ' minutes' );
 			$started = $staff && ! $past && $starts <= $now;
 			$joinbad = ! $staff && $taken > 0 && ( ! $join || self::any_closed( $flights ) );
-			$can     = $in_win && ! $past && ! $mine && ! $block && $rv_ok && $free > 0 && ! $joinbad;
+			$can     = $can_book && $in_win && ! $past && ! $mine && ! $block && $rv_ok && $free > 0 && ! $joinbad;
 
 			if ( $block ) {
 				$status = 'blocked';
@@ -204,6 +206,7 @@ final class BookingService {
 			'close'        => $res['close'],
 			'capacity'     => self::CAP,
 			'in_window'    => $in_win,
+			'can_manage'   => $staff,
 			'back9'        => Back9Service::enabled(),
 			'slots'        => $slots,
 		);

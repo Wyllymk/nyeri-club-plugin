@@ -264,6 +264,15 @@ final class Roles {
 		return (bool) array_intersect( self::staff_roles(), (array) $user->roles );
 	}
 
+	/** Everyone who belongs in the staff frame, staff menu and staff help. */
+	public static function uses_staff_app( $user ): bool {
+		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
+		if ( ! $user ) {
+			return false;
+		}
+		return self::is_staff( $user ) || self::is_staff_role( $user ) || self::is_chairman( $user );
+	}
+
 	/** Desk and gate work. */
 	public static function is_desk( $user ): bool {
 		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
