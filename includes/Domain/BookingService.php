@@ -234,7 +234,11 @@ final class BookingService {
 		return $row;
 	}
 
-	/** Upcoming bookings for one user. */
+	/**
+	 * Bookings for one user: today and later, newest last.
+	 * Today's bookings stay in the list after tee off so a walk-in slot booked
+	 * within the grace window still shows up. Each row says whether it started.
+	 */
 	public static function mine( \WP_User $user ): array {
 		global $wpdb;
 		$b     = Schema::t( 'bookings' );
@@ -243,12 +247,10 @@ final class BookingService {
 		$ids   = $wpdb->get_col( // phpcs:ignore WordPress.DB
 			$wpdb->prepare(
 				"SELECT DISTINCT b.id FROM $b b JOIN $p p ON p.booking_id=b.id
-				 WHERE p.member_user_id=%d AND b.status='booked' AND (b.booking_date>%s OR (b.booking_date=%s AND b.start_time>=%s))
+				 WHERE p.member_user_id=%d AND b.status='booked' AND b.booking_date>=%s
 				 ORDER BY b.booking_date,b.start_time LIMIT 40",
 				$user->ID,
-				$now->format( 'Y-m-d' ),
-				$now->format( 'Y-m-d' ),
-				$now->format( 'H:i:s' )
+				$now->format( 'Y-m-d' )
 			)
 		);
 		$hours = (int) Settings::get( 'rules.cancel_cutoff_hours', 2 );
@@ -272,6 +274,7 @@ final class BookingService {
 				'nine'       => $bk['nine'],
 				'linked'     => $bk['linked_booking_id'] ? (int) $bk['linked_booking_id'] : null,
 				'others'     => $others,
+				'started'    => $when <= $now,
 				'can_cancel' => Roles::is_staff( $user ) || $when > $now->modify( '+' . $hours . ' hours' ),
 				'can_move'   => 0 === $others && null === $bk['linked_booking_id'] && ( Roles::is_staff( $user ) || $when > $now->modify( '+' . $hours . ' hours' ) ),
 			);

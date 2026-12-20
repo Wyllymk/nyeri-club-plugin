@@ -997,7 +997,7 @@ final class VmsImporter {
 		$labels = array(
 			'users'           => 'Users (members and staff)',
 			'recip_clubs'     => 'Reciprocal clubs',
-			'recip_members'   => 'Reciprocal members',
+			'recip_members'   => 'Reciprocal Members',
 			'guests'          => 'Guests',
 			'guest_visits'    => 'Guest visits',
 			'recip_visits'    => 'Reciprocal visits',

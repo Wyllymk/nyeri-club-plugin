@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.21
+- **Version:** 2.9.22
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -88,7 +88,7 @@ Every page is a virtual route served by the plugin and drawn by the theme. No Wo
 | `/dashboard` | Dashboard | Staff |
 | `/tee-sheet` | Tee sheet | Staff with sheet rights (needs the golf module) |
 | `/members` | Members | Staff |
-| `/reciprocal` | Reciprocal members | Staff (needs the reciprocal module) |
+| `/reciprocal` | Reciprocal Members | Staff (needs the reciprocal module) |
 | `/team` | Staff accounts | General manager only |
 | `/settings` | Settings | Staff |
 | `/sms-logs` | SMS logs | Staff |
@@ -130,7 +130,7 @@ The one-time importer in Admin tools moves data from the old VMS system. It impo
 - User accounts for members and staff, with their roles and all metadata
 - Guests
 - Reciprocal clubs
-- Reciprocal members
+- Reciprocal Members
 - Settings data
 
 It does not import audit history or SMS history.

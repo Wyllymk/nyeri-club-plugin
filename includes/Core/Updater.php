@@ -174,7 +174,8 @@ final class Updater {
 			array( 'src' => $base . 'screenshots/06-settings.png', 'caption' => 'Settings' ),
 			array( 'src' => $base . 'screenshots/07-login.png', 'caption' => 'Sign in' ),
 		);
-		$changelog = '<h4>2.9.21 — 19 December 2026</h4><ul><li>Reception, gate, club admin and chairman now use the staff layout and a help guide filtered to their capabilities.</li><li>Page access and menus now follow capabilities: reception can open Reciprocal, and visitor, desk, tee sheet and menu items match each role.</li><li>Tee sheet access hides edit actions for read-only roles, and the open-spots summary skips past, blocked and reserved slots.</li></ul>'
+		$changelog = '<h4>2.9.22 — 20 December 2026</h4><ul><li>"My bookings" now keeps today\'s bookings after tee off, so walk-in slots booked within the grace window still show.</li><li>Renamed Reciprocal members to Reciprocal Members in modules, import labels and docs.</li></ul>'
+			. '<h4>2.9.21 — 19 December 2026</h4><ul><li>Reception, gate, club admin and chairman now use the staff layout and a help guide filtered to their capabilities.</li><li>Page access and menus now follow capabilities: reception can open Reciprocal, and visitor, desk, tee sheet and menu items match each role.</li><li>Tee sheet access hides edit actions for read-only roles, and the open-spots summary skips past, blocked and reserved slots.</li></ul>'
 			. '<h4>2.9.20 — 16 December 2026</h4><ul><li>VMS import now assigns each imported account its real role, including staff roles.</li></ul>'
 			. '<h4>2.9.19 — 16 December 2026</h4><ul><li>Version aligned with the theme. No plugin changes.</li></ul>'
 			. '<h4>2.9.17 — 16 December 2026</h4><ul><li>Version aligned with the theme.</li></ul>'

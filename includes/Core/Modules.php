@@ -34,7 +34,7 @@ final class Modules {
 			'pages'       => array( 'staff-accommodation' ),
 		),
 		'reciprocal'    => array(
-			'label'       => 'Reciprocal members',
+			'label'       => 'Reciprocal Members',
 			'description' => 'Reciprocal clubs, their members and club visits.',
 			'controllers' => array( 'ReciprocalController', 'ClubsController' ),
 			'pages'       => array( 'staff-reciprocal', 'staff-clubs' ),
