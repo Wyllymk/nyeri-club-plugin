@@ -88,6 +88,15 @@ final class LogsController extends BaseController {
 
 	public function audit( \WP_REST_Request $r ) {
 		list( $rows, $total, $pages ) = $this->page( Schema::t( 'audit_log' ), 'id DESC', $r, 'audit' );
+		$user_ids = array();
+		foreach ( $rows as $x ) {
+			if ( $x['user_id'] ) {
+				$user_ids[ (int) $x['user_id'] ] = (int) $x['user_id'];
+			}
+		}
+		if ( $user_ids ) {
+			cache_users( array_values( $user_ids ) );
+		}
 		$out = array();
 		foreach ( $rows as $x ) {
 			$u     = $x['user_id'] ? get_userdata( (int) $x['user_id'] ) : null;
@@ -110,6 +119,15 @@ final class LogsController extends BaseController {
 
 	public function sms( \WP_REST_Request $r ) {
 		list( $rows, $total, $pages ) = $this->page( Schema::t( 'notifications' ), 'scheduled_at DESC,id DESC', $r, 'sms' );
+		$user_ids = array();
+		foreach ( $rows as $x ) {
+			if ( $x['user_id'] ) {
+				$user_ids[ (int) $x['user_id'] ] = (int) $x['user_id'];
+			}
+		}
+		if ( $user_ids ) {
+			cache_users( array_values( $user_ids ) );
+		}
 		$out = array();
 		foreach ( $rows as $x ) {
 			$u     = $x['user_id'] ? get_userdata( (int) $x['user_id'] ) : null;

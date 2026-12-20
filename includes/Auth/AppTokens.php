@@ -1,6 +1,7 @@
 <?php
 namespace NCA\Auth;
 
+use NCA\Core\Roles;
 use NCA\Core\Security;
 use NCA\Database\Schema;
 
@@ -8,17 +9,15 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Bearer tokens for the phone app. Only the hash is stored, so a database copy cannot sign in.
- * One token per device, revocable on its own, with a fixed life.
+ * One token per device, revocable on its own, and lasting as long as the person's role session.
  */
 final class AppTokens {
-	const TTL = 2592000; // 30 days.
-
 	public static function issue( int $user_id, string $device = '' ): array {
 		global $wpdb;
 		$raw    = 'nca_' . Security::token( 32 );
 		$hash   = Security::hash( $raw );
 		$now    = gmdate( 'Y-m-d H:i:s' );
-		$expiry = gmdate( 'Y-m-d H:i:s', time() + self::TTL );
+		$expiry = gmdate( 'Y-m-d H:i:s', time() + Roles::session_seconds( $user_id ) );
 		$wpdb->insert(
 			Schema::t( 'app_tokens' ),
 			array(

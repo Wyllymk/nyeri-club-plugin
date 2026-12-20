@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class SettingsController extends BaseController {
 	public function register(): void {
 		$this->route( '/settings', array( 'methods' => 'GET', 'callback' => array( $this, 'all' ), 'permission_callback' => array( __CLASS__, 'can_settings' ) ) );
+		$this->route( '/settings-bootstrap', array( 'methods' => 'GET', 'callback' => array( $this, 'bootstrap' ), 'permission_callback' => array( __CLASS__, 'can_settings' ) ) );
 		$this->route( '/settings/(?P<group>[a-z0-9_]+)', array( 'methods' => 'PUT', 'callback' => array( $this, 'save' ), 'permission_callback' => array( __CLASS__, 'can_settings' ) ) );
 		$this->route(
 			'/schedule-rules',
@@ -30,20 +31,36 @@ final class SettingsController extends BaseController {
 		$this->route( '/schedule-rules/(?P<id>\d+)', array( 'methods' => 'DELETE', 'callback' => array( $this, 'delete_rule' ), 'permission_callback' => array( __CLASS__, 'can_settings' ) ) );
 	}
 
-	public function all() {
+	private function payload(): array {
 		$key = defined( 'NCA_SMSLEOPARD_KEY' ) && NCA_SMSLEOPARD_KEY ? (string) NCA_SMSLEOPARD_KEY : Secrets::get( 'sms_key' );
+		return array(
+			'settings' => Settings::all(),
+			'sms'      => array(
+				'configured'  => SmsChannel::gateway()->configured(),
+				'key_set'     => '' !== $key,
+				'secret_set'  => defined( 'NCA_SMSLEOPARD_SECRET' ) && NCA_SMSLEOPARD_SECRET ? true : Secrets::has( 'sms_secret' ),
+				'key_hint'    => '' !== $key ? '...' . substr( $key, -4 ) : '',
+				'from_config' => defined( 'NCA_SMSLEOPARD_KEY' ) && NCA_SMSLEOPARD_KEY,
+			),
+			'turnstile' => array( 'secret_set' => '' !== \NCA\Core\Turnstile::secret(), 'active' => \NCA\Core\Turnstile::active() ),
+			'logo'     => Settings::get( 'display.logo_id', 0 ) ? \NCA\Core\Branding::logo_url() : '',
+		);
+	}
+
+	public function all() {
+		return $this->out( $this->payload() );
+	}
+
+	/** Everything the Settings page needs in one request instead of four. */
+	public function bootstrap() {
 		return $this->out(
-			array(
-				'settings' => Settings::all(),
-				'sms'      => array(
-					'configured'  => SmsChannel::gateway()->configured(),
-					'key_set'     => '' !== $key,
-					'secret_set'  => defined( 'NCA_SMSLEOPARD_SECRET' ) && NCA_SMSLEOPARD_SECRET ? true : Secrets::has( 'sms_secret' ),
-					'key_hint'    => '' !== $key ? '...' . substr( $key, -4 ) : '',
-					'from_config' => defined( 'NCA_SMSLEOPARD_KEY' ) && NCA_SMSLEOPARD_KEY,
-				),
-				'turnstile' => array( 'secret_set' => '' !== \NCA\Core\Turnstile::secret(), 'active' => \NCA\Core\Turnstile::active() ),
-				'logo'     => Settings::get( 'display.logo_id', 0 ) ? \NCA\Core\Branding::logo_url() : '',
+			array_merge(
+				$this->payload(),
+				array(
+					'rules'    => array( 'items' => $this->rules_items() ),
+					'reserved' => array( 'items' => ReservedController::items() ),
+					'blocks'   => array( 'items' => BlocksController::items() ),
+				)
 			)
 		);
 	}
@@ -127,10 +144,14 @@ final class SettingsController extends BaseController {
 		return $this->out( array( 'group' => $g, 'values' => $res['after'] ) );
 	}
 
-	public function rules() {
+	private function rules_items(): array {
 		global $wpdb;
 		$t = Schema::t( 'schedule_rules' );
-		return $this->out( array( 'items' => $wpdb->get_results( "SELECT id,scope,date_from,date_to,weekday,open_time,close_time,interval_minutes,is_closed,label FROM $t ORDER BY scope,date_from,weekday", ARRAY_A ) ) ); // phpcs:ignore WordPress.DB
+		return (array) $wpdb->get_results( "SELECT id,scope,date_from,date_to,weekday,open_time,close_time,interval_minutes,is_closed,label FROM $t ORDER BY scope,date_from,weekday", ARRAY_A ); // phpcs:ignore WordPress.DB
+	}
+
+	public function rules() {
+		return $this->out( array( 'items' => $this->rules_items() ) );
 	}
 
 	public function add_rule( \WP_REST_Request $r ) {

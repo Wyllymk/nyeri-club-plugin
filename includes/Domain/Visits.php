@@ -322,6 +322,15 @@ final class Visits {
 			),
 			ARRAY_A
 		) : array();
+		$host_ids = array();
+		foreach ( $guests ?: array() as $r ) {
+			if ( ! empty( $r['host_member_id'] ) ) {
+				$host_ids[ (int) $r['host_member_id'] ] = (int) $r['host_member_id'];
+			}
+		}
+		if ( $host_ids ) {
+			cache_users( array_values( $host_ids ) );
+		}
 		foreach ( $guests ?: array() as $r ) {
 			$host = $r['host_member_id'] ? get_userdata( (int) $r['host_member_id'] ) : null;
 			$out[] = array(

@@ -32,10 +32,10 @@ final class Headers {
 			header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
 		}
 		// The WordPress admin bar (administrator only) needs inline scripts, so it skips the strict policy.
-		$cf = ( 'login' === Router::current() && \NCA\Core\Turnstile::active() ) ? ' https://challenges.cloudflare.com' : '';
+		// Cloudflare Turnstile and Web Analytics are the only third-party scripts we allow.
 		if ( ! ( is_user_logged_in() && current_user_can( 'manage_options' ) && is_admin_bar_showing() ) ) {
 			header(
-				"Content-Security-Policy: default-src 'self'; script-src 'self'{$cf}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'{$cf}; frame-src 'self'{$cf}; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+				"Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com; frame-src 'self' https://challenges.cloudflare.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 			);
 		}
 	}

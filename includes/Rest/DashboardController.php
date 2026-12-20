@@ -43,15 +43,15 @@ final class DashboardController extends BaseController {
 				}
 			}
 		}
-		$members = new \WP_User_Query(
-			array(
-				'role'        => 'member',
-				'fields'      => 'ID',
-				'number'      => 1,
-				'count_total' => true,
-				'meta_query'  => array( 'relation' => 'OR', array( 'key' => 'nca_status', 'compare' => 'NOT EXISTS' ), array( 'key' => 'nca_status', 'value' => 'suspended', 'compare' => '!=' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+		$active_members = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->users} u INNER JOIN {$wpdb->usermeta} r ON r.user_id = u.ID AND r.meta_key = %s AND r.meta_value LIKE %s LEFT JOIN {$wpdb->usermeta} s ON s.user_id = u.ID AND s.meta_key = %s WHERE (s.meta_value IS NULL OR s.meta_value <> %s)",
+				$wpdb->prefix . 'capabilities',
+				'%"member"%',
+				'nca_status',
+				'suspended'
 			)
-		);
+		); // phpcs:ignore WordPress.DB
 		// Visitors: the same day, counted in one place with golf.
 		$v      = array( 'expected' => 0, 'inside' => 0, 'waiting' => 0, 'unapproved' => 0, 'suppliers' => 0, 'reciprocal' => 0, 'stays' => 0, 'register' => 0 );
 		$visits = array();
@@ -102,7 +102,7 @@ final class DashboardController extends BaseController {
 				'players'     => $players,
 				'open_spots'  => $free,
 				'reciprocal'  => $recip,
-				'members'     => (int) $members->get_total(),
+				'members'     => $active_members,
 				'next'        => $next,
 				'visitors'    => $v,
 				'roster'      => $visits,

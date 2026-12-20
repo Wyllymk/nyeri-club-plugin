@@ -4,9 +4,13 @@ namespace NCA\Core;
 defined( 'ABSPATH' ) || exit;
 
 final class Branding {
-	public static function logo_url( string $size = 'medium' ): string {
+	/** Small logo for screens. Falls back to the full file when WordPress has no thumbnail size. */
+	public static function logo_url( string $size = 'thumbnail' ): string {
 		$id  = (int) Settings::get( 'display.logo_id', 0 );
 		$url = $id ? wp_get_attachment_image_url( $id, $size ) : '';
+		if ( ! $url && $id && 'thumbnail' === $size ) {
+			$url = wp_get_attachment_image_url( $id, 'full' );
+		}
 		return $url ?: get_theme_file_uri( 'assets/icons/favicon.png' );
 	}
 

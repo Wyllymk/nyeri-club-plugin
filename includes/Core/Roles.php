@@ -239,14 +239,45 @@ final class Roles {
 		self::migrate_accounts();
 	}
 
+	/** Default days each role stays signed in. Members get about 6 months. */
+	public static function session_role_defaults(): array {
+		return array(
+			self::MEMBER          => 180,
+			self::CHAIRMAN        => 180,
+			self::RECEPTION       => 30,
+			self::GATE            => 30,
+			self::GOLF_ADMIN      => 30,
+			self::CLUB_ADMIN      => 30,
+			self::GENERAL_MANAGER => 30,
+			self::ADMIN           => 30,
+		);
+	}
+
+	/** Days a role stays signed in, from Settings, Sign in and security. */
+	public static function session_days_for_role( string $role ): int {
+		$defaults = self::session_role_defaults();
+		$days     = (int) Settings::get( 'security.session_days_' . $role, $defaults[ $role ] ?? 30 );
+		return max( 1, min( 3650, $days ) );
+	}
+
+	/** Days this person stays signed in, decided by their primary role. */
+	public static function session_days( $user ): int {
+		$user = $user instanceof \WP_User ? $user : get_userdata( (int) $user );
+		return $user ? self::session_days_for_role( self::primary_role( $user ) ) : 30;
+	}
+
+	/** Lifetime of the sign in cookie and app token for this person. */
+	public static function session_seconds( $user ): int {
+		return self::session_days( $user ) * DAY_IN_SECONDS;
+	}
+
 	public static function cookie_expiration( $seconds, $user_id, $remember ) {
-		$user = get_userdata( (int) $user_id );
-		if ( ! $user ) {
-			return $seconds;
+		// Keep me signed in not ticked: the cookie ends when the browser closes, with a short server limit.
+		if ( ! $remember ) {
+			return 2 * DAY_IN_SECONDS;
 		}
-		$key   = self::is_staff( $user ) ? 'security.session_hours_staff' : 'security.session_hours_member';
-		$hours = (int) Settings::get( $key, 24 );
-		return max( 1, $hours ) * HOUR_IN_SECONDS;
+		$user = get_userdata( (int) $user_id );
+		return $user ? self::session_seconds( $user ) : $seconds;
 	}
 
 	/** Anyone who works behind the desk or in the office. */

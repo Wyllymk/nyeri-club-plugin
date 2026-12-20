@@ -22,7 +22,9 @@ final class ServiceWorkerRoute {
 		$js = str_replace( '__NCA_THEME_URL__', esc_url_raw( get_theme_file_uri( 'assets/' ) ), $js );
 		header( 'Content-Type: application/javascript; charset=utf-8' );
 		header( 'Service-Worker-Allowed: /' );
-		header( 'Cache-Control: no-cache' );
+		header( 'Cache-Control: no-cache, no-store, must-revalidate, max-age=0' );
+		header( 'Pragma: no-cache' );
+		header( 'Expires: Wed, 11 Jan 1984 05:00:00 GMT' );
 		echo $js; // phpcs:ignore WordPress.Security.EscapeOutput
 		exit;
 	}

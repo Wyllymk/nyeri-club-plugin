@@ -21,19 +21,32 @@ final class ReservedController extends BaseController {
 		$this->route( '/reserved/(?P<id>\d+)', array( 'methods' => 'DELETE', 'callback' => array( $this, 'delete' ), 'permission_callback' => array( __CLASS__, 'can_reserved' ) ) );
 	}
 
-	public function list() {
+	/** All current reserved slots. Loads allowed members in two queries, not one per slot. */
+	public static function items(): array {
 		global $wpdb;
-		$t    = Schema::t( 'reserved_slots' );
-		$a    = Schema::t( 'reserved_allowed' );
-		$rows = $wpdb->get_results( "SELECT * FROM $t WHERE scope IN ('weekday') OR date_to >= CURDATE() OR (scope='date' AND date_from >= CURDATE()) ORDER BY scope, date_from, weekday, start_time", ARRAY_A ); // phpcs:ignore WordPress.DB
-		$out  = array();
-		foreach ( $rows as $r ) {
-			$ids        = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT member_user_id FROM $a WHERE reserved_id=%d", $r['id'] ) ) ); // phpcs:ignore WordPress.DB
-			$allowed    = array();
-			foreach ( $ids as $uid ) {
-				$m = People::member( $uid );
-				if ( $m ) {
-					$allowed[] = array( 'id' => $uid, 'name' => $m['name'] );
+		$t     = Schema::t( 'reserved_slots' );
+		$a     = Schema::t( 'reserved_allowed' );
+		$rows  = $wpdb->get_results( "SELECT * FROM $t WHERE scope IN ('weekday') OR date_to >= CURDATE() OR (scope='date' AND date_from >= CURDATE()) ORDER BY scope, date_from, weekday, start_time", ARRAY_A ); // phpcs:ignore WordPress.DB
+		$links = $wpdb->get_results( "SELECT reserved_id, member_user_id FROM $a", ARRAY_A ); // phpcs:ignore WordPress.DB
+		$by    = array();
+		$ids   = array();
+		foreach ( (array) $links as $l ) {
+			$rid = (int) $l['reserved_id'];
+			$uid = (int) $l['member_user_id'];
+			$by[ $rid ][] = $uid;
+			$ids[ $uid ]  = $uid;
+		}
+		if ( $ids ) {
+			cache_users( array_values( $ids ) );
+		}
+		$out = array();
+		foreach ( (array) $rows as $r ) {
+			$allowed = array();
+			foreach ( $by[ (int) $r['id'] ] ?? array() as $uid ) {
+				$u = get_userdata( $uid );
+				if ( $u ) {
+					$name      = trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name;
+					$allowed[] = array( 'id' => $uid, 'name' => $name );
 				}
 			}
 			$out[] = array(
@@ -49,7 +62,11 @@ final class ReservedController extends BaseController {
 				'allowed'    => $allowed,
 			);
 		}
-		return $this->out( array( 'items' => $out ) );
+		return $out;
+	}
+
+	public function list() {
+		return $this->out( array( 'items' => self::items() ) );
 	}
 
 	public function create( \WP_REST_Request $r ) {
