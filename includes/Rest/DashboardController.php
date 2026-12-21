@@ -1,6 +1,7 @@
 <?php
 namespace NCA\Rest;
 
+use NCA\Core\Cache;
 use NCA\Core\Clock;
 use NCA\Database\Schema;
 use NCA\Domain\BookingService;
@@ -15,6 +16,12 @@ final class DashboardController extends BaseController {
 	}
 
 	public function get() {
+		$key = 'dashboard:' . Clock::today() . ':' . get_current_user_id() . ':' . Cache::version( 'dashboard' );
+		return $this->out( Cache::remember( $key, 30, array( $this, 'build' ) ) );
+	}
+
+	/** Built once per 30 seconds per user. Any write bumps the version in Logger::log(). */
+	public function build(): array {
 		global $wpdb;
 		$today = Clock::today();
 		$sheet = \NCA\Core\Modules::enabled( 'golf' ) ? BookingService::sheet( $today, $this->user() ) : array( 'slots' => array(), 'closed' => false, 'capacity' => 4 );
@@ -94,21 +101,19 @@ final class DashboardController extends BaseController {
 		$n       = Schema::t( 'notifications' );
 		$failed  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $n WHERE status='failed' AND created_at > %s", gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB
 		$queued  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $n WHERE status='queued'" ); // phpcs:ignore WordPress.DB
-		return $this->out(
-			array(
-				'date'        => $today,
-				'closed'      => $sheet['closed'],
-				'flights'     => $flights,
-				'players'     => $players,
-				'open_spots'  => $free,
-				'reciprocal'  => $recip,
-				'members'     => $active_members,
-				'next'        => $next,
-				'visitors'    => $v,
-				'roster'      => $visits,
-				'sms_failed'  => $failed,
-				'queued'      => $queued,
-			)
+		return array(
+			'date'        => $today,
+			'closed'      => $sheet['closed'],
+			'flights'     => $flights,
+			'players'     => $players,
+			'open_spots'  => $free,
+			'reciprocal'  => $recip,
+			'members'     => $active_members,
+			'next'        => $next,
+			'visitors'    => $v,
+			'roster'      => $visits,
+			'sms_failed'  => $failed,
+			'queued'      => $queued,
 		);
 	}
 }

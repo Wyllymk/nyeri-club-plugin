@@ -20,6 +20,10 @@ final class ReciprocalController extends BaseController {
 			)
 		);
 		$this->route(
+			'/reciprocal-bootstrap',
+			array( 'methods' => 'GET', 'callback' => array( $this, 'bootstrap' ), 'permission_callback' => array( __CLASS__, 'can_view_visitors' ), 'args' => $this->page_args() )
+		);
+		$this->route(
 			'/reciprocal/(?P<id>\d+)',
 			array(
 				array( 'methods' => 'GET', 'callback' => array( $this, 'get' ), 'permission_callback' => array( __CLASS__, 'is_staff' ) ),
@@ -27,6 +31,17 @@ final class ReciprocalController extends BaseController {
 				array( 'methods' => 'DELETE', 'callback' => array( $this, 'delete' ), 'permission_callback' => array( LogsController::class, 'is_admin' ) ),
 			)
 		);
+	}
+
+	/** The Reciprocal Members page in one request: the member list and the club picker. */
+	public function bootstrap( \WP_REST_Request $r ) {
+		$members = Reciprocation::list_members( array( 'q' => $r['q'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) );
+		$clubs   = Reciprocation::list_clubs( array( 'q' => '', 'status' => '', 'page' => 1, 'per_page' => 100 ) );
+		$options = array();
+		foreach ( $clubs['items'] as $c ) {
+			$options[] = array( 'id' => (int) $c['id'], 'name' => (string) $c['name'] );
+		}
+		return $this->out( array( 'members' => $members, 'clubs' => $options ) );
 	}
 
 	/**

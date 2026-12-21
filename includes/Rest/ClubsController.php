@@ -25,6 +25,22 @@ final class ClubsController extends BaseController {
 			)
 		);
 		$this->route(
+			'/clubs-bootstrap',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'bootstrap' ),
+				'permission_callback' => array( __CLASS__, 'can_view_visitors' ),
+				'args'                => array_merge(
+					$this->page_args(),
+					array(
+						'status'          => array( 'type' => 'string', 'default' => '', 'enum' => array( '', 'active', 'suspended', 'banned' ) ),
+						'visits_page'     => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1, 'sanitize_callback' => 'absint' ),
+						'visits_per_page' => array( 'type' => 'integer', 'default' => 10, 'minimum' => 1, 'maximum' => 50, 'sanitize_callback' => 'absint' ),
+					)
+				),
+			)
+		);
+		$this->route(
 			'/club-members',
 			array(
 				array( 'methods' => 'GET', 'callback' => array( $this, 'members' ), 'permission_callback' => array( __CLASS__, 'can_view_visitors' ), 'args' => array_merge( $this->page_args(), array( 'club_id' => array( 'type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint' ) ) ) ),
@@ -59,6 +75,16 @@ final class ClubsController extends BaseController {
 
 	public function clubs( \WP_REST_Request $r ) {
 		return $this->out( Reciprocation::list_clubs( array( 'q' => $r['q'], 'status' => $r['status'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) ) );
+	}
+
+	/** The Clubs page in one request: the club list and the first page of reciprocal visits. */
+	public function bootstrap( \WP_REST_Request $r ) {
+		return $this->out(
+			array(
+				'clubs'  => Reciprocation::list_clubs( array( 'q' => $r['q'], 'status' => $r['status'], 'page' => $r['page'], 'per_page' => $r['per_page'] ) ),
+				'visits' => Reciprocation::list_visits( array( 'q' => '', 'date' => '', 'status' => '', 'page' => $r['visits_page'], 'per_page' => $r['visits_per_page'] ) ),
+			)
+		);
 	}
 
 	public function create_club( \WP_REST_Request $r ) {

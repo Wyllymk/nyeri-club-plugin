@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.24
+- **Version:** 2.9.25
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -136,6 +136,13 @@ The one-time importer in Admin tools moves data from the old VMS system. It impo
 It does not import audit history or SMS history.
 
 ## Changelog
+
+### 2.9.25 — 21 December 2026
+
+- Cache now lasts across requests without Redis by using WordPress transients. With Redis or Memcached it still uses the object cache.
+- Dashboard is cached for 30 seconds per user and reports for 60 seconds. Any booking, visitor, member or settings write clears them at once.
+- The unfiltered audit and message log totals are cached for 30 seconds and clear on delete and new entries.
+- New reciprocal-bootstrap and clubs-bootstrap routes load the Reciprocal Members page and Clubs page in one API call each instead of two.
 
 ### 2.9.15 — 16 December 2026
 

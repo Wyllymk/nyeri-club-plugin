@@ -2,6 +2,7 @@
 namespace NCA\Rest;
 
 use NCA\Audit\Logger;
+use NCA\Core\Cache;
 use NCA\Core\Clock;
 use NCA\Database\Schema;
 
@@ -80,8 +81,19 @@ final class LogsController extends BaseController {
 	private function page( string $table, string $order, \WP_REST_Request $r, string $kind ): array {
 		global $wpdb;
 		list( $w, $a ) = $this->where( $kind, $r );
-		$per   = (int) $r['per_page'];
-		$total = (int) ( $a ? $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE $w", $a ) ) : $wpdb->get_var( "SELECT COUNT(*) FROM $table WHERE $w" ) ); // phpcs:ignore WordPress.DB
+		$per = (int) $r['per_page'];
+		if ( $a ) {
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE $w", $a ) ); // phpcs:ignore WordPress.DB
+		} else {
+			// The unfiltered count is the slow one on a large log. Keep it for 30 seconds.
+			$total = (int) Cache::remember(
+				'logs:count:' . $kind . ':' . Cache::version( 'logs' ),
+				30,
+				static function () use ( $wpdb, $table, $w ) {
+					return (int) $wpdb->get_var( "SELECT COUNT(*) FROM $table WHERE $w" ); // phpcs:ignore WordPress.DB
+				}
+			);
+		}
 		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table WHERE $w ORDER BY $order LIMIT %d OFFSET %d", array_merge( $a, array( $per, ( (int) $r['page'] - 1 ) * $per ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		return array( $rows, $total, (int) max( 1, ceil( $total / $per ) ) );
 	}
@@ -157,6 +169,7 @@ final class LogsController extends BaseController {
 		global $wpdb;
 		list( $w, $a ) = $this->where( $kind, $r );
 		$n = (int) $wpdb->query( $a ? $wpdb->prepare( "DELETE FROM $table WHERE $w", $a ) : "DELETE FROM $table WHERE $w" ); // phpcs:ignore WordPress.DB
+		Cache::bump( 'logs' );
 		// The deletion itself is recorded, after the rows are gone.
 		Logger::log( 'logs.deleted', $kind, null, "Deleted $n $label entr" . ( 1 === $n ? 'y' : 'ies' ) );
 		return $this->out( array( 'deleted' => $n ) );

@@ -3,7 +3,7 @@
  * Plugin Name: Nyeri Club App
  * Plugin URI: https://github.com/Wyllymk/nyeri-club-plugin
  * Description: Full club system for Nyeri Club: tee times, members, guests, the gate desk, suppliers, accommodation, reports, SMS and email, roles, audit log, REST API, PWA theme and Android app support.
- * Version: 2.9.24
+ * Version: 2.9.25
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: Wilson Mbuthia
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NCA_VERSION', '2.9.24' );
+define( 'NCA_VERSION', '2.9.25' );
 define( 'NCA_DB_VERSION', '1.5.0' );
 define( 'NCA_FILE', __FILE__ );
 define( 'NCA_PATH', plugin_dir_path( __FILE__ ) );

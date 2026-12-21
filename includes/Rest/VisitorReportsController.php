@@ -2,6 +2,7 @@
 namespace NCA\Rest;
 
 use NCA\Audit\Logger;
+use NCA\Core\Cache;
 use NCA\Core\Clock;
 use NCA\Domain\VisitorReports;
 
@@ -30,8 +31,17 @@ final class VisitorReportsController extends BaseController {
 	}
 
 	public function summary( \WP_REST_Request $r ) {
-		$data         = VisitorReports::summary( (string) $r['from'], (string) $r['to'] );
-		$data['golf'] = \NCA\Export\Exporter::golfStats( $data['from'], $data['to'] );
+		$from = (string) $r['from'];
+		$to   = (string) $r['to'];
+		$data = Cache::remember(
+			'reports:' . $from . ':' . $to . ':' . Cache::version( 'dashboard' ),
+			60,
+			static function () use ( $from, $to ) {
+				$d         = VisitorReports::summary( $from, $to );
+				$d['golf'] = \NCA\Export\Exporter::golfStats( $d['from'], $d['to'] );
+				return $d;
+			}
+		);
 		return $this->out( $data );
 	}
 

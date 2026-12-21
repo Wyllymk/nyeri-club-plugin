@@ -248,6 +248,7 @@ final class Settings {
 		self::$mem = null;
 		Cache::bump( 'rules' );
 		Cache::bump( 'sheet' );
+		Cache::bump( 'dashboard' );
 		return array( 'before' => $current, 'after' => $clean );
 	}
 

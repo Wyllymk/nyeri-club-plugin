@@ -1,6 +1,7 @@
 <?php
 namespace NCA\Audit;
 
+use NCA\Core\Cache;
 use NCA\Core\Roles;
 use NCA\Core\Security;
 use NCA\Core\Settings;
@@ -63,6 +64,11 @@ final class Logger {
 				'created_at'  => gmdate( 'Y-m-d H:i:s' ),
 			)
 		);
+		// Any real change can alter the dashboard and reports. Sign in events do not.
+		if ( 0 !== strpos( $action, 'auth.' ) ) {
+			Cache::bump( 'dashboard' );
+		}
+		Cache::bump( 'logs' );
 	}
 
 	public static function purge(): void {
