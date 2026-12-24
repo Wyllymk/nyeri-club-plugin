@@ -20,18 +20,24 @@ final class BlocksController extends BaseController {
 		$this->route( '/blocks/(?P<id>\d+)', array( 'methods' => 'DELETE', 'callback' => array( $this, 'delete' ), 'permission_callback' => array( __CLASS__, 'can_reserved' ) ) );
 	}
 
-	/** Upcoming blocked times, shared by the blocks route and the Settings page load. */
+	/** Upcoming blocked times, shared by the blocks route and the Settings page load. Cached briefly; writes bump the blocks version. */
 	public static function items( string $from = '' ): array {
-		global $wpdb;
-		$t    = Schema::t( 'blocks' );
 		$from = Clock::valid_date( $from ) ? $from : Clock::today();
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id,block_date,start_time,end_time,reason FROM $t WHERE block_date >= %s ORDER BY block_date,start_time LIMIT 200", $from ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		foreach ( $rows as &$x ) {
-			$x['start_time'] = substr( $x['start_time'], 0, 5 );
-			$x['end_time']   = substr( $x['end_time'], 0, 5 );
-		}
-		unset( $x );
-		return (array) $rows;
+		return Cache::remember(
+			'blocks:items:' . $from . ':' . Cache::version( 'blocks' ),
+			45,
+			static function () use ( $from ) {
+				global $wpdb;
+				$t    = Schema::t( 'blocks' );
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id,block_date,start_time,end_time,reason FROM $t WHERE block_date >= %s ORDER BY block_date,start_time LIMIT 200", $from ), ARRAY_A ); // phpcs:ignore WordPress.DB
+				foreach ( $rows as &$x ) {
+					$x['start_time'] = substr( $x['start_time'], 0, 5 );
+					$x['end_time']   = substr( $x['end_time'], 0, 5 );
+				}
+				unset( $x );
+				return (array) $rows;
+			}
+		);
 	}
 
 	public function list( \WP_REST_Request $r ) {

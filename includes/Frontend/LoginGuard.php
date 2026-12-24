@@ -21,6 +21,20 @@ final class LoginGuard {
 	}
 
 	public static function lock_down(): void {
+		// The app signs in at /login. Do not expose the classic WordPress login form.
+		if ( ! ( defined( 'WP_CLI' ) && WP_CLI ) && isset( $_SERVER['SCRIPT_NAME'] ) && 'wp-login.php' === basename( (string) $_SERVER['SCRIPT_NAME'] ) ) {
+			$to   = home_url( '/login' );
+			$back = isset( $_GET['redirect_to'] ) ? (string) wp_unslash( $_GET['redirect_to'] ) : '';
+			if ( '' !== $back ) {
+				$path = wp_parse_url( $back, PHP_URL_PATH );
+				$qs   = wp_parse_url( $back, PHP_URL_QUERY );
+				if ( is_string( $path ) && '' !== $path && '/' === $path[0] && ( ! isset( $path[1] ) || '/' !== $path[1] ) ) {
+					$to = add_query_arg( 'next', rawurlencode( $path . ( $qs ? '?' . $qs : '' ) ), $to );
+				}
+			}
+			wp_safe_redirect( $to, 302 );
+			exit;
+		}
 		if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
 			define( 'DISALLOW_FILE_EDIT', true );
 		}

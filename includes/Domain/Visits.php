@@ -393,15 +393,17 @@ final class Visits {
 			);
 		}
 
-		$at = Schema::t( 'accom_visits' );
-		$stays = \NCA\Core\Modules::enabled( 'accommodation' ) ? $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT v.*, g.first_name, g.last_name, g.phone, g.id_number FROM $at v INNER JOIN " . Schema::t( 'accom_guests' ) . " g ON g.id = v.guest_id WHERE v.check_in_date <= %s AND (v.check_out_date IS NULL OR v.check_out_date >= %s) AND v.status <> 'cancelled' ORDER BY v.id", // phpcs:ignore WordPress.DB
-				$date,
-				$date
-			),
-			ARRAY_A
-		) : array();
+		// A stay shows on its arrival day. A guest who checked in earlier shows
+		// today while they are inside. A stay with no check out date is a one day
+		// stay, so it must not follow the guest to every later day.
+		$at        = Schema::t( 'accom_visits' );
+		$stay_sql  = "SELECT v.*, g.first_name, g.last_name, g.phone, g.id_number FROM $at v INNER JOIN " . Schema::t( 'accom_guests' ) . " g ON g.id = v.guest_id WHERE v.status <> 'cancelled' AND v.check_in_date = %s ORDER BY v.id"; // phpcs:ignore WordPress.DB
+		$stay_args = array( $date );
+		if ( $date === Db::today() ) {
+			$stay_sql  = "SELECT v.*, g.first_name, g.last_name, g.phone, g.id_number FROM $at v INNER JOIN " . Schema::t( 'accom_guests' ) . " g ON g.id = v.guest_id WHERE v.status <> 'cancelled' AND ( v.check_in_date = %s OR ( v.status <> 'completed' AND v.check_in_date <= %s AND COALESCE(v.check_out_date, v.check_in_date) >= %s AND v.sign_in_time IS NOT NULL AND v.sign_out_time IS NULL ) ) ORDER BY v.id"; // phpcs:ignore WordPress.DB
+			$stay_args = array( $date, $date, $date );
+		}
+		$stays = \NCA\Core\Modules::enabled( 'accommodation' ) ? $wpdb->get_results( $wpdb->prepare( $stay_sql, $stay_args ), ARRAY_A ) : array(); // phpcs:ignore WordPress.DB
 		foreach ( $stays ?: array() as $r ) {
 			$out[] = array(
 				'kind'    => 'stay',

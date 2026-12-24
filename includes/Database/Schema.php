@@ -156,6 +156,8 @@ final class Schema {
   KEY due (status,scheduled_at),
   KEY booking (booking_id),
   KEY channel (channel,created_at),
+  KEY channel_scheduled (channel,scheduled_at),
+  KEY scheduled (scheduled_at,id),
   KEY poll (channel,provider_status)
 ) $c;";
 
@@ -173,9 +175,9 @@ final class Schema {
   after_json longtext DEFAULT NULL,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
-  KEY created (created_at),
-  KEY user (user_id),
-  KEY action (action)
+  KEY created_id (created_at,id),
+  KEY user_created (user_id,created_at),
+  KEY action_created (action,created_at)
 ) $c;";
 
 		$sql[] = "CREATE TABLE " . self::t( 'login_tokens' ) . " (

@@ -44,7 +44,7 @@ final class VisitorReports {
 		foreach ( array( array( $gv, 'visit_date' ), array( $sv, 'visit_date' ), array( $rv, 'visit_date' ) ) as $pair ) {
 			$inside += (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$pair[0]} WHERE visit_date = %s AND sign_in_time IS NOT NULL AND sign_out_time IS NULL", $today ) ); // phpcs:ignore WordPress.DB
 		}
-		$inside += (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $av WHERE sign_in_time IS NOT NULL AND sign_out_time IS NULL AND check_in_date <= %s AND (check_out_date IS NULL OR check_out_date >= %s)", $today, $today ) ); // phpcs:ignore WordPress.DB
+		$inside += (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $av WHERE sign_in_time IS NOT NULL AND sign_out_time IS NULL AND check_in_date <= %s AND COALESCE(check_out_date, check_in_date) >= %s", $today, $today ) ); // phpcs:ignore WordPress.DB
 
 		// One row per day in the range, empty days included.
 		$daily = array();

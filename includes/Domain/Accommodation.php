@@ -3,6 +3,8 @@ namespace NCA\Domain;
 
 use NCA\Audit\Logger;
 use NCA\Core\Clock;
+use NCA\Core\Modules;
+use NCA\Core\Settings;
 use NCA\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -179,7 +181,7 @@ final class Accommodation {
 			$x[]   = $like;
 		}
 		if ( ! empty( $a['date'] ) && Clock::valid_date( $a['date'] ) ) {
-			$w[] = 'check_in_date <= %s AND (check_out_date IS NULL OR check_out_date >= %s)';
+			$w[] = 'check_in_date <= %s AND COALESCE(check_out_date, check_in_date) >= %s';
 			array_push( $x, $a['date'], $a['date'] );
 		}
 		if ( ! empty( $a['from'] ) && Clock::valid_date( $a['from'] ) ) {
@@ -214,7 +216,7 @@ final class Accommodation {
 		$room = mb_substr( sanitize_text_field( (string) ( $d['room'] ?? '' ) ), 0, 20 ) ?: null;
 		if ( $room ) {
 			$t        = self::stays();
-			$conflict = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $t WHERE room_number = %s AND id <> %d AND status NOT IN ('cancelled','completed') AND check_in_date <= %s AND (check_out_date IS NULL OR check_out_date >= %s)", $room, $id, $out ?: $in, $in ) ); // phpcs:ignore WordPress.DB
+			$conflict = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $t WHERE room_number = %s AND id <> %d AND status NOT IN ('cancelled','completed') AND check_in_date <= %s AND COALESCE(check_out_date, check_in_date) >= %s", $room, $id, $out ?: $in, $in ) ); // phpcs:ignore WordPress.DB
 			if ( $conflict ) {
 				return new \WP_Error( 'nca_room_taken', 'Room ' . $room . ' is taken for those dates.', array( 'status' => 409, 'fields' => array( 'room' => 'This room is taken for those dates.' ) ) );
 			}
@@ -242,6 +244,43 @@ final class Accommodation {
 			Logger::log( 'accommodation.stay_created', 'accom_stay', $id, 'Booked ' . $guest['first_name'] . ' ' . $guest['last_name'] . ' from ' . $in );
 		}
 		return self::stay_payload( self::stay( $id ) );
+	}
+
+	/**
+	 * Close stays that are still open after the allowed number of days.
+	 * The limit is Settings, Visitors: Check accommodation guests out after.
+	 * A stay counts from its check in time, or from the check in day when the
+	 * guest never checked in. Returns the number of stays closed.
+	 */
+	public static function auto_checkout(): int {
+		if ( ! Modules::enabled( 'accommodation' ) ) {
+			return 0;
+		}
+		$days = (int) Settings::get( 'visitors.stay_auto_checkout_days', 7 );
+		if ( $days < 1 ) {
+			return 0;
+		}
+		global $wpdb;
+		$t      = self::stays();
+		$now    = Db::now();
+		$cutoff = gmdate( 'Y-m-d H:i:s', strtotime( $now ) - $days * DAY_IN_SECONDS );
+		$rows   = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, guest_id, check_in_date, check_out_date, room_number, status, sign_in_time, sign_out_time, temp_out_time, reentry_count FROM $t WHERE status = 'approved' AND sign_out_time IS NULL AND COALESCE(sign_in_time, CONCAT(check_in_date, ' 00:00:00')) <= %s ORDER BY id", // phpcs:ignore WordPress.DB
+				$cutoff
+			),
+			ARRAY_A
+		);
+		if ( ! $rows ) {
+			return 0;
+		}
+		$data = array( 'sign_out_time' => $now, 'temp_out_time' => null, 'status' => 'completed', 'signed_out_by' => null, 'updated_at' => $now );
+		foreach ( $rows as $row ) {
+			$id = (int) $row['id'];
+			$wpdb->update( $t, $data, array( 'id' => $id ) );
+			Logger::log( 'accommodation.auto_checkout', 'accom_stay', $id, 'Checked out automatically after ' . $days . ' days', $row, $data, 0 );
+		}
+		return count( $rows );
 	}
 
 	/**

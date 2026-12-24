@@ -57,8 +57,7 @@ final class EmailChannel {
 		$mail     = self::render( $event, $vars );
 		$from     = (string) Settings::get( 'notifications.email_from_name', 'Nyeri Club' );
 		$headers  = array( 'Content-Type: text/html; charset=UTF-8' );
-		$domain   = wp_parse_url( home_url(), PHP_URL_HOST );
-		$headers[] = 'From: ' . $from . ' <no-reply@' . $domain . '>';
+		$headers[] = 'From: ' . $from . ' <' . self::from_address() . '>';
 		self::$alt = $mail['text'];
 		add_action( 'phpmailer_init', array( __CLASS__, 'alt_body' ) );
 		$ok = wp_mail( $to, $mail['subject'], $mail['html'], $headers );
@@ -68,5 +67,31 @@ final class EmailChannel {
 
 	public static function alt_body( $phpmailer ): void {
 		$phpmailer->AltBody = self::$alt;
+	}
+
+	/**
+	 * The From address always uses the root domain, never the app subdomain.
+	 * Example: app.nyericlub.co.ke sends from no-reply@nyericlub.co.ke.
+	 */
+	public static function from_address(): string {
+		$address = apply_filters( 'nca_email_from_address', 'no-reply@' . self::root_domain() );
+		return is_email( $address ) ? $address : 'no-reply@' . self::root_domain();
+	}
+
+	/** Strip subdomains while keeping two-part public suffixes such as co.ke. */
+	public static function root_domain(): string {
+		$host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$host = preg_replace( '/^www\./', '', $host );
+		if ( '' === $host || filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			return $host;
+		}
+		$parts = array_values( array_filter( explode( '.', $host ), 'strlen' ) );
+		if ( count( $parts ) <= 2 ) {
+			return $host;
+		}
+		$two = implode( '.', array_slice( $parts, -2 ) );
+		$multi = array( 'co.ke', 'or.ke', 'ac.ke', 'go.ke', 'ne.ke', 'sc.ke', 'co.ug', 'co.tz', 'com.au', 'co.uk' );
+		$keep = in_array( $two, $multi, true ) ? 3 : 2;
+		return implode( '.', array_slice( $parts, -$keep ) );
 	}
 }

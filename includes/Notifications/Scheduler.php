@@ -4,6 +4,7 @@ namespace NCA\Notifications;
 use NCA\Audit\Logger;
 use NCA\Core\Settings;
 use NCA\Database\Schema;
+use NCA\Domain\Accommodation;
 use NCA\Domain\People;
 use NCA\Notifications\Channels\EmailChannel;
 use NCA\Notifications\Channels\SmsChannel;
@@ -37,6 +38,7 @@ final class Scheduler {
 	public static function cron(): void {
 		self::run( 40 );
 		Delivery::poll( 25 );
+		Accommodation::auto_checkout();
 		if ( get_transient( 'nca_purged' ) === false ) {
 			set_transient( 'nca_purged', 1, DAY_IN_SECONDS );
 			Logger::purge();

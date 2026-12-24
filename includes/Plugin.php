@@ -15,6 +15,7 @@ use NCA\Frontend\Headers;
 use NCA\Frontend\LoginGuard;
 use NCA\Frontend\Manifest;
 use NCA\Frontend\Router;
+use NCA\Frontend\SecurityTxt;
 use NCA\Frontend\ServiceWorkerRoute;
 use NCA\Frontend\UpdateEndpoint;
 use NCA\Notifications\Scheduler;
@@ -31,6 +32,7 @@ final class Plugin {
 		Updater::init();
 		UpdateEndpoint::init();
 		ServiceWorkerRoute::init();
+		SecurityTxt::init();
 		Headers::init();
 		AdminBarGuard::init();
 		LoginGuard::init();

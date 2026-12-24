@@ -34,6 +34,11 @@ final class Cache {
 			wp_cache_set( $key, $value, self::GROUP, $ttl );
 			return;
 		}
+		// Without Redis or Memcached, timed values live in wp_options. Skip very large ones
+		// so the options table stays small; the caller simply builds the value again.
+		if ( $ttl > 0 && strlen( serialize( $value ) ) > 65536 ) { // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+			return;
+		}
 		set_transient( self::transient_key( $key ), $value, max( 0, $ttl ) );
 	}
 

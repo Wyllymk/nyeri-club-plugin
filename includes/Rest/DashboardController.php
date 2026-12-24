@@ -16,40 +16,24 @@ final class DashboardController extends BaseController {
 	}
 
 	public function get() {
-		$key = 'dashboard:' . Clock::today() . ':' . get_current_user_id() . ':' . Cache::version( 'dashboard' );
-		return $this->out( Cache::remember( $key, 30, array( $this, 'build' ) ) );
+		return $this->out( self::page_data() );
 	}
 
 	/** Built once per 30 seconds per user. Any write bumps the version in Logger::log(). */
+	public static function page_data(): array {
+		$key = 'dashboard:' . Clock::today() . ':' . get_current_user_id() . ':' . Cache::version( 'dashboard' );
+		return Cache::remember( $key, 30, static fn() => self::build_for( wp_get_current_user() ) );
+	}
+
 	public function build(): array {
+		return self::build_for( $this->user() );
+	}
+
+	private static function build_for( \WP_User $user ): array {
 		global $wpdb;
 		$today = Clock::today();
-		$sheet = \NCA\Core\Modules::enabled( 'golf' ) ? BookingService::sheet( $today, $this->user() ) : array( 'slots' => array(), 'closed' => false, 'capacity' => 4 );
-		$flights = 0;
-		$players = 0;
-		$free    = 0;
-		$recip   = 0;
-		$next    = array();
-		$now     = Clock::now()->format( 'H:i' );
-		foreach ( $sheet['slots'] as $s ) {
-			$players += $s['taken'];
-			if ( ! in_array( $s['status'], array( 'past', 'blocked' ), true ) ) {
-				$free += $s['free'];
-			}
-			foreach ( $s['flights'] as $f ) {
-				if ( 'front' === $f['nine'] || null === $f['linked'] ) {
-					$flights++;
-				}
-				foreach ( $f['players'] as $p ) {
-					if ( 'reciprocal' === $p['type'] ) {
-						$recip++;
-					}
-				}
-				if ( $s['time'] >= $now && count( $next ) < 6 ) {
-					$next[] = array( 'time' => $s['time'], 'nine' => $f['nine'], 'players' => array_map( static fn( $p ) => array( 'name' => $p['name'], 'type' => $p['type'] ), $f['players'] ) );
-				}
-			}
-		}
+		$golf  = \NCA\Core\Modules::enabled( 'golf' );
+		$sum   = $golf ? BookingService::summary( $today, $user ) : array( 'closed' => false, 'flights' => 0, 'players' => 0, 'open_spots' => 0, 'reciprocal' => 0, 'next' => array() );
 		$active_members = (int) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT COUNT(*) FROM {$wpdb->users} u INNER JOIN {$wpdb->usermeta} r ON r.user_id = u.ID AND r.meta_key = %s AND r.meta_value LIKE %s LEFT JOIN {$wpdb->usermeta} s ON s.user_id = u.ID AND s.meta_key = %s WHERE (s.meta_value IS NULL OR s.meta_value <> %s)",
@@ -62,7 +46,7 @@ final class DashboardController extends BaseController {
 		// Visitors: the same day, counted in one place with golf.
 		$v      = array( 'expected' => 0, 'inside' => 0, 'waiting' => 0, 'unapproved' => 0, 'suppliers' => 0, 'reciprocal' => 0, 'stays' => 0, 'register' => 0 );
 		$visits = array();
-		if ( current_user_can( 'nca_view_visitors' ) ) {
+		if ( $user->has_cap( 'nca_view_visitors' ) ) {
 			$roster = Visits::roster( $today );
 			foreach ( $roster as $row ) {
 				++$v['expected'];
@@ -103,13 +87,13 @@ final class DashboardController extends BaseController {
 		$queued  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $n WHERE status='queued'" ); // phpcs:ignore WordPress.DB
 		return array(
 			'date'        => $today,
-			'closed'      => $sheet['closed'],
-			'flights'     => $flights,
-			'players'     => $players,
-			'open_spots'  => $free,
-			'reciprocal'  => $recip,
+			'closed'      => $sum['closed'],
+			'flights'     => $sum['flights'],
+			'players'     => $sum['players'],
+			'open_spots'  => $sum['open_spots'],
+			'reciprocal'  => $sum['reciprocal'],
 			'members'     => $active_members,
-			'next'        => $next,
+			'next'        => $sum['next'],
 			'visitors'    => $v,
 			'roster'      => $visits,
 			'sms_failed'  => $failed,

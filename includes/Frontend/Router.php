@@ -2,8 +2,11 @@
 namespace NCA\Frontend;
 
 use NCA\Core\Clock;
+use NCA\Core\Modules;
 use NCA\Core\Roles;
 use NCA\Core\Settings;
+use NCA\Domain\BookingService;
+use NCA\Domain\Visits;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -221,7 +224,63 @@ final class Router {
 				'admin'    => current_user_can( 'manage_options' ),
 				'courtesy' => current_user_can( 'nca_courtesy_guest' ),
 			);
+			$page_data = self::page_data( self::current(), $user );
+			if ( $page_data ) {
+				$data['page_data'] = $page_data;
+			}
 		}
 		return $data;
+	}
+
+	/**
+	 * First-screen data for the current page, put into the HTML boot block so the
+	 * page can draw it at once without a second API request. Falls back to the API
+	 * when data is missing.
+	 */
+	private static function page_data( string $slug, \WP_User $user ): array {
+		try {
+			switch ( $slug ) {
+				case 'staff':
+					return Roles::is_staff( $user ) ? array( 'dashboard' => \NCA\Rest\DashboardController::page_data() ) : array();
+				case 'desk':
+					return $user->has_cap( 'nca_desk_signin' ) ? array( 'desk' => \NCA\Rest\DeskController::home_data( $user ) ) : array();
+				case 'staff-tee-sheet':
+					if ( ! Modules::enabled( 'golf' ) || ! $user->has_cap( 'nca_view_sheet' ) ) {
+						return array();
+					}
+					$raw  = isset( $_GET['date'] ) ? wp_unslash( $_GET['date'] ) : '';
+					$date = Clock::valid_date( $raw ) ? $raw : Clock::today();
+					return array( 'sheet' => BookingService::sheet( $date, $user ) );
+				case 'book':
+					if ( ! Modules::enabled( 'golf' ) || ! $user->has_cap( 'nca_book' ) ) {
+						return array();
+					}
+					return array(
+						'book' => array(
+							'sheet' => BookingService::sheet( Clock::today(), $user ),
+							'mine'  => BookingService::mine( $user ),
+						),
+					);
+				case 'home':
+					if ( ! $user->has_cap( 'nca_book' ) ) {
+						return array();
+					}
+					$mine   = Modules::enabled( 'golf' ) ? BookingService::mine( $user ) : array();
+					$visits = array();
+					if ( Modules::enabled( 'guests' ) ) {
+						$v      = Visits::list( array( 'host' => $user->ID, 'from' => Clock::today(), 'to' => '', 'page' => 1, 'per_page' => 20 ) );
+						$visits = $v['items'] ?? array();
+					}
+					return array( 'home' => array( 'mine' => $mine, 'visits' => $visits ) );
+				case 'staff-visitors':
+					return $user->has_cap( 'nca_desk_signin' ) ? array( 'visitors' => array( 'date' => Clock::today(), 'items' => Visits::roster( Clock::today() ) ) ) : array();
+				case 'staff-settings':
+					return $user->has_cap( 'nca_manage_settings' ) ? array( 'settings' => ( new \NCA\Rest\SettingsController() )->bootstrap_payload() ) : array();
+			}
+		} catch ( \Throwable $e ) {
+			// The page still works: the screen loads its data from the API instead.
+			return array();
+		}
+		return array();
 	}
 }

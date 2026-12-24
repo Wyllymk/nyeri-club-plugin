@@ -53,14 +53,17 @@ final class SettingsController extends BaseController {
 
 	/** Everything the Settings page needs in one request instead of four. */
 	public function bootstrap() {
-		return $this->out(
-			array_merge(
-				$this->payload(),
-				array(
-					'rules'    => array( 'items' => $this->rules_items() ),
-					'reserved' => array( 'items' => ReservedController::items() ),
-					'blocks'   => array( 'items' => BlocksController::items() ),
-				)
+		return $this->out( $this->bootstrap_payload() );
+	}
+
+	/** The bootstrap payload, shared by the REST route and the HTML boot block. */
+	public function bootstrap_payload(): array {
+		return array_merge(
+			$this->payload(),
+			array(
+				'rules'    => array( 'items' => $this->rules_items() ),
+				'reserved' => array( 'items' => ReservedController::items() ),
+				'blocks'   => array( 'items' => BlocksController::items() ),
 			)
 		);
 	}

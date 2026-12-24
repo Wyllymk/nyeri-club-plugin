@@ -9,7 +9,7 @@ staff, settings and the audit log.
 
 The interface lives in the theme: [nyeri-club-app](https://github.com/Wyllymk/nyeri-club-app).
 
-- **Version:** 2.9.25
+- **Version:** 2.9.33
 - **Requires:** WordPress 6.4+, PHP 8.0+
 - **REST namespace:** `nyeri-club/v1`
 - **Repo:** https://github.com/Wyllymk/nyeri-club-plugin
@@ -136,6 +136,49 @@ The one-time importer in Admin tools moves data from the old VMS system. It impo
 It does not import audit history or SMS history.
 
 ## Changelog
+
+### 2.9.33 — 24 December 2026
+
+- Accommodation stays no longer show as visitors on every day. A stay shows on its arrival day, and today while the guest is checked in. The dashboard, Today page and Front desk use this list. A stay with no check-out date counts as a one-day stay.
+- Accommodation stays are checked out automatically after the days set in Settings, Visitors. The default is 7 days. A guest who is still checked in is closed and marked completed, and each automatic check-out is written to the audit log.
+- Reports and room date checks treat a missing check-out date as the check-in day.
+
+### 2.9.32 — 23 December 2026
+
+- Version aligned with theme 2.9.32 for the faster Accommodation tab loading.
+
+### 2.9.31 — 23 December 2026
+
+- Club API responses now send the same security headers as app pages: nosniff, no framing, strict referrer, permissions, COOP/CORP, no cross-domain policy, HSTS and a locked-down CSP.
+
+### 2.9.30 — 23 December 2026
+
+- Version aligned with theme 2.9.30 for the Turnstile sign in fix.
+
+### 2.9.29 — 22 December 2026
+
+- Version aligned with theme 2.9.29 for the dashboard card and accommodation tab update.
+
+### 2.9.28 — 22 December 2026
+
+- Version aligned with theme 2.9.28 for the light mode and sign in layout update.
+
+### 2.9.27 — 22 December 2026
+
+- `security.txt` now uses the working club mailbox `info@nyericlub.co.ke`.
+
+### 2.9.26 — 22 December 2026
+
+- Email From now uses the root domain, never the app subdomain.
+- `wp-login.php` redirects to `/login`; the custom sign-in page is unaffected.
+- Added `X-Permitted-Cross-Domain-Policies`, `Cross-Origin-Resource-Policy` and `upgrade-insecure-requests` to the app headers, and removed `X-Powered-By`.
+- Added `/.well-known/security.txt` at the app address.
+- First-screen data for the dashboard, desk, tee sheet, book, member home, front desk and settings is now in the HTML boot block. Those screens draw at once without a second API request.
+- Dashboard now uses a lighter summary query instead of building the full tee sheet.
+- `/reserved` and `/blocks` responses are cached for 45 seconds and cleared on writes.
+- Desk home loads roster, header counts and tee sheet in one `/desk/home` request. `/desk/roster` also returns the summary counts.
+- Database 1.6.0 adds composite indexes for audit and message log filters.
+- Transient cache skips timed values larger than 64 KB so the options table stays small.
 
 ### 2.9.25 — 21 December 2026
 

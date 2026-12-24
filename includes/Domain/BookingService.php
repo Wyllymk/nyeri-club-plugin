@@ -212,6 +212,78 @@ final class BookingService {
 		);
 	}
 
+	/**
+	 * Counts for the dashboard without building the full tee sheet.
+	 * Reads the cached raw bookings and returns the same totals as walking the sheet.
+	 */
+	public static function summary( string $date, \WP_User $viewer ): array {
+		$staff    = Roles::is_staff( $viewer );
+		$view_all = $staff || $viewer->has_cap( 'nca_view_sheet' );
+		$res      = ScheduleResolver::for_date( $date );
+		$now      = Clock::now();
+		$now_time = $now->format( 'H:i' );
+		$cutoff   = $staff ? 0 : (int) Settings::get( 'rules.same_day_cutoff_min', 10 );
+		$grace    = $staff ? (int) Settings::get( 'rules.walkin_grace_min', 60 ) : 0;
+		$by_time  = array();
+		foreach ( self::raw( $date ) as $bk ) {
+			$by_time[ $bk['time'] ][] = $bk;
+		}
+		$blocks  = SlotGenerator::blocks( $date );
+		$flights = 0;
+		$players = 0;
+		$free    = 0;
+		$recip   = 0;
+		$next    = array();
+		foreach ( SlotGenerator::day( $date ) as $time ) {
+			$at    = $by_time[ $time ] ?? array();
+			$taken = 0;
+			foreach ( $at as $f ) {
+				$taken += count( $f['players'] );
+				if ( 'front' === $f['nine'] || null === $f['linked'] ) {
+					$flights++;
+				}
+				$row = array();
+				foreach ( $f['players'] as $p ) {
+					if ( 'reciprocal' === $p['player_type'] ) {
+						$recip++;
+					}
+					if ( $time >= $now_time && count( $next ) < 6 ) {
+						$own = 'member' === $p['player_type'] && (int) $p['member_user_id'] === $viewer->ID;
+						if ( $view_all || $own ) {
+							$d     = People::player( $p );
+							$row[] = array( 'name' => $d['name'], 'type' => $d['type'] );
+						}
+					}
+				}
+				if ( $time >= $now_time && count( $next ) < 6 ) {
+					$next[] = array( 'time' => $time, 'nine' => $f['nine'], 'players' => $row );
+				}
+			}
+			$players += $taken;
+			$blocked  = false;
+			$m        = Clock::to_min( $time );
+			foreach ( $blocks as $b ) {
+				if ( Clock::to_min( $b['start_time'] ) <= $m && Clock::to_min( $b['end_time'] ) > $m ) {
+					$blocked = true;
+					break;
+				}
+			}
+			$starts = Clock::at( $date, $time );
+			$past   = $staff ? $starts <= $now->modify( '-' . $grace . ' minutes' ) : $starts <= $now->modify( '+' . $cutoff . ' minutes' );
+			if ( ! $blocked && ! $past ) {
+				$free += max( 0, self::CAP - $taken );
+			}
+		}
+		return array(
+			'closed'     => $res['closed'],
+			'flights'    => $flights,
+			'players'    => $players,
+			'open_spots' => $free,
+			'reciprocal' => $recip,
+			'next'       => $next,
+		);
+	}
+
 	private static function any_closed( array $flights ): bool {
 		foreach ( $flights as $f ) {
 			if ( $f['closed'] ) {
